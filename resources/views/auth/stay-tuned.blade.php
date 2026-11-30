@@ -262,7 +262,7 @@
         .employee-contract-empty{margin:0;border-top:1px solid #edf1f4;padding:12px 0 2px;color:#71889a;font-size:11px}
         .employee-contract-dialog{width:min(1180px,calc(100vw - 32px));max-width:none;height:min(88vh,850px);max-height:calc(100vh - 32px);overflow:hidden;border:1px solid #dce6ee;border-radius:14px;background:#fff;padding:0;color:#173c56;box-shadow:0 24px 70px #082b4666}
         .employee-contract-dialog::backdrop{background:#0b2944aa;backdrop-filter:blur(3px)}
-        .employee-contract-dialog[open]{display:flex;flex-direction:column}
+        .employee-contract-dialog[open]{position:fixed;top:50%;left:50%;display:flex;flex-direction:column;margin:0;transform:translate(-50%,-50%)}
         .employee-contract-dialog .contract-modal-header{flex:none;padding:14px 18px}
         .employee-contract-dialog .contract-modal-header h2{max-width:900px;overflow-wrap:anywhere;font-size:18px}
         .employee-contract-dialog .contract-modal-header p{font-size:10px}
