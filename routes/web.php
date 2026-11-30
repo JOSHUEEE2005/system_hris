@@ -4,6 +4,7 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuditHistoryController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ContractController;
+use App\Http\Controllers\EmployeeDashboardController;
 use App\Http\Controllers\RegistrationController;
 use Illuminate\Support\Facades\Route;
 
@@ -20,11 +21,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 
         return view('applicant.portal');
     })->name('applicant.portal');
-    Route::get('/stay-tuned', function () {
-        abort_if(auth()->user()->hasPermission('employees.manage') || auth()->user()->roles()->where('slug', 'super-admin')->exists(), 403);
-
-        return view('auth.stay-tuned');
-    })->name('stay-tuned');
+    Route::get('/stay-tuned', EmployeeDashboardController::class)->name('stay-tuned');
 });
 
 Route::prefix('register')->name('register.')->group(function () {

@@ -827,7 +827,8 @@ class ContractsWorkflowTest extends TestCase
 
             $this->actingAs($user)->get(route('stay-tuned'))
                 ->assertOk()
-                ->assertSee('Coming soon')
+                ->assertSee('Contract progress')
+                ->assertSee('Recent contracts')
                 ->assertSee('HOME')
                 ->assertSee('Contracts')
                 ->assertDontSee(route('admin.users'))
@@ -854,6 +855,53 @@ class ContractsWorkflowTest extends TestCase
             ->assertOk()
             ->assertSee('Private agreement 1')
             ->assertDontSee('Private agreement 0');
+    }
+
+    public function test_intern_home_shows_contract_completion_action_and_hr_review_progress(): void
+    {
+        $hr = $this->createUser('HR Manager', 'hr@example.com', 'super-admin');
+        $intern = $this->createUser('Taylor Intern', 'taylor@example.com', 'employee');
+        Intern::create([
+            'intern_no' => 'INT-DASH-001',
+            'intern_name' => 'Taylor Intern',
+            'email' => $intern->email,
+            'internship_status' => 'Active',
+            'user_id' => $intern->id,
+        ]);
+
+        $addContract = function (string $title, string $responseMode, string $status, ?string $feedback = null) use ($hr, $intern): void {
+            $contract = Contract::create([
+                'title' => $title,
+                'original_filename' => $title.'.pdf',
+                'storage_path' => 'contracts/'.str()->slug($title).'.pdf',
+                'mime_type' => 'application/pdf',
+                'file_size' => 1024,
+                'recipient_type' => 'individual',
+                'created_by' => $hr->id,
+                'sent_at' => now(),
+                'response_mode' => $responseMode,
+            ]);
+            $contract->recipients()->create([
+                'user_id' => $intern->id,
+                'status' => $status,
+                'opened_at' => $status === 'Pending' ? null : now(),
+                'review_feedback' => $feedback,
+            ]);
+        };
+
+        $addContract('Final policy', 'as_is', 'Opened');
+        $addContract('Agreement awaiting review', 'requires_return', 'Submitted');
+        $addContract('Agreement to revise', 'requires_return', 'Changes Requested', 'Please update the start date.');
+
+        $this->actingAs($intern)->get(route('stay-tuned'))
+            ->assertOk()
+            ->assertSee('INTERN WORKSPACE')
+            ->assertSee('33%')
+            ->assertSee('aria-valuenow="33"', false)
+            ->assertSee('1 item needs your attention')
+            ->assertSee('Waiting for HR')
+            ->assertSee('Revision requested')
+            ->assertSee('Please update the start date.');
     }
 
     public function test_hr_can_create_and_send_a_sanitized_personalized_template_as_pdf_or_word(): void
