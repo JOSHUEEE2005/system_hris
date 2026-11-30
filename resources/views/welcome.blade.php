@@ -10,6 +10,31 @@
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
         <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+        <style>
+            .landing-sections-nav{display:flex;align-items:center;justify-content:center;gap:clamp(22px,5vw,68px);min-height:54px;padding:10px 24px;background:#0b4381;color:#fff}
+            .landing-sections-nav a{font-size:12px;font-weight:700;transition:color .2s ease}
+            .landing-sections-nav a:hover,.landing-sections-nav a:focus-visible{color:#f5c13d}
+            .hero--photo{position:relative;display:flex;min-height:600px;align-items:center;padding:80px clamp(28px,9vw,140px);overflow:hidden;background:#102e4c}
+            .hero--photo:before,.hero--photo:after{display:none}
+            .hero-photo{position:absolute;inset:0}
+            .hero-photo img{width:100%;height:100%;object-fit:cover;object-position:center 42%}
+            .hero-photo:after{position:absolute;inset:0;background:linear-gradient(90deg,rgba(6,28,51,.88) 0%,rgba(6,28,51,.72) 42%,rgba(6,28,51,.24) 78%,rgba(6,28,51,.16) 100%);content:""}
+            .hero--photo .hero-copy{z-index:1;max-width:660px;padding:0;color:#fff}
+            .hero--photo .hero-copy .eyebrow{margin-bottom:20px;color:#e0eaf4}
+            .hero--photo h1{max-width:650px;margin:0 0 22px;color:#fff;font-size:clamp(44px,6vw,76px);line-height:1.04;letter-spacing:-.055em}
+            .hero--photo h1 em{color:#f4c13e}
+            .hero--photo h1:after{display:none}
+            .hero--photo .hero-intro{max-width:550px;color:#eef3f8;font-size:17px}
+            .hero--photo .hero-actions{gap:26px;margin-top:32px}
+            .hero--photo .button-primary{border-radius:3px;background:#f4b400;color:#172c41}
+            .hero--photo .text-link{color:#fff}
+            .hero--photo .text-link span{color:#f4c13e}
+            .hero--photo .hero-note{margin-top:30px;color:#e0e9f1}
+            .hero--photo .note-check{border-color:#b9c9d6;color:#f4c13e}
+            @media(max-width:700px){.landing-sections-nav{justify-content:flex-start;gap:24px;overflow-x:auto;white-space:nowrap}.hero--photo{min-height:560px;padding:64px 28px}.hero-photo img{object-position:55% center}.hero-photo:after{background:linear-gradient(90deg,rgba(6,28,51,.84),rgba(6,28,51,.58) 70%,rgba(6,28,51,.32))}}
+            @media(max-width:450px){.landing-sections-nav{min-height:48px;gap:20px;padding:9px 18px}.landing-sections-nav a{font-size:11px}.hero--photo{min-height:540px;padding:52px 22px}.hero--photo h1{font-size:clamp(40px,11vw,52px)}.hero--photo .hero-intro{font-size:15px}.hero--photo .hero-actions{align-items:flex-start;flex-direction:column;gap:18px}}
+            @media(prefers-reduced-motion:reduce){.landing-sections-nav a{transition:none}}
+        </style>
         <script>
             const savedTheme = localStorage.getItem('gpcci-theme');
             document.documentElement.dataset.theme = savedTheme || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
@@ -38,65 +63,26 @@
                 </div>
             </nav>
 
-            <div class="announcement"><span>✦</span> People operations, thoughtfully connected <a href="#why-hris">Discover HRIS <b>↗</b></a></div>
+            <nav class="landing-sections-nav" aria-label="HRIS sections">
+                <a href="#hero-title">Home</a>
+                <a href="#built-for-people">Our HRIS</a>
+                <a href="#why-hris">Our approach</a>
+                <a href="#get-started">Get started</a>
+            </nav>
 
-            <section class="hero" aria-labelledby="hero-title">
+            <section class="hero hero--photo" aria-labelledby="hero-title">
+                <div class="hero-photo" aria-hidden="true">
+                    <img src="{{ asset('images/gpcci-team.png') }}" alt="">
+                </div>
                 <div class="hero-copy">
-                    <p class="eyebrow"><span class="eyebrow-dot"></span> GPCCI · People & operations</p>
-                    <h1 id="hero-title" tabindex="0">Human Resource<br><em>Information System</em></h1>
+                    <p class="eyebrow"><span class="eyebrow-dot"></span> German-Philippine Chamber of Commerce and Industry</p>
+                    <h1 id="hero-title" tabindex="0">People are at the heart of <em>everything we do.</em></h1>
                     <p class="hero-intro">A more connected way to support your people. Bring essential HR information and everyday processes together in one clear, dependable place.</p>
                     <div class="hero-actions">
-                        <a class="button button-primary" href="{{ route('register.email') }}">Register <span aria-hidden="true">↗</span></a>
-                        <a class="text-link" href="#built-for-people">Explore HRIS <span aria-hidden="true">↓</span></a>
+                        <a class="button button-primary" href="{{ route('register.email') }}">Explore GPCCI HRIS <span aria-hidden="true">↗</span></a>
+                        <a class="text-link" href="#built-for-people">Discover more <span aria-hidden="true">↓</span></a>
                     </div>
                     <p class="hero-note"><span class="note-check">✓</span> Designed for clarity, built around people</p>
-                </div>
-
-                <div class="hero-visual" aria-label="HRIS dashboard preview">
-                    <div class="orbit orbit-one"></div>
-                    <div class="orbit orbit-two"></div>
-                    <div class="dashboard-card">
-                        <div class="dashboard-top">
-                            <div>
-                                <span class="card-kicker"><i aria-hidden="true">G</i> GPCCI HRIS <b>PREVIEW</b></span>
-                                <h2>Your people, at a glance</h2>
-                            </div>
-                            <span class="avatar" aria-label="HR team">HR</span>
-                        </div>
-                        <div class="metric-grid">
-                            <div class="metric-card">
-                                <span class="metric-icon blue">↗</span>
-                                <small>Team members</small>
-                                <strong>128</strong>
-                                <span class="metric-change"><i aria-hidden="true">↗</i> Sample view</span>
-                            </div>
-                            <div class="metric-card">
-                                <span class="metric-icon gold">◷</span>
-                                <small>Requests to review</small>
-                                <strong>06</strong>
-                                <span class="metric-change pending"><i aria-hidden="true">•</i> Sample view</span>
-                            </div>
-                        </div>
-                        <div class="chart-card">
-                            <div class="chart-heading"><span><strong>Team overview</strong><small>Illustrative trend</small></span><b class="chart-period">This year <i aria-hidden="true">⌄</i></b></div>
-                            <div class="chart">
-                                <div class="chart-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-                                <svg class="chart-trend" viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true">
-                                    <defs>
-                                        <linearGradient id="trend-fill" x1="0" x2="0" y1="0" y2="1">
-                                            <stop offset="0%" stop-color="#76aaba" stop-opacity=".22" />
-                                            <stop offset="100%" stop-color="#76aaba" stop-opacity="0" />
-                                        </linearGradient>
-                                    </defs>
-                                    <path class="trend-area" d="M0 76 C25 70 35 48 60 52 S96 68 120 48 S156 30 180 38 S215 50 240 28 S276 34 300 18 S345 25 400 8 V100 H0 Z" />
-                                    <path class="trend-stroke" d="M0 76 C25 70 35 48 60 52 S96 68 120 48 S156 30 180 38 S215 50 240 28 S276 34 300 18 S345 25 400 8" />
-                                    <circle class="trend-point" cx="300" cy="18" r="4" />
-                                </svg>
-                            </div>
-                            <div class="chart-labels"><span>Jan</span><span>Apr</span><span>Jul</span><span>Oct</span></div>
-                        </div>
-                        <div class="status-row"><span><i></i> Example interface · Sample data</span></div>
-                    </div>
                 </div>
             </section>
 
