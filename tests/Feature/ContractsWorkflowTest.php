@@ -893,6 +893,7 @@ class ContractsWorkflowTest extends TestCase
         $addContract('Agreement awaiting review', 'requires_return', 'Submitted');
         $addContract('Agreement to revise', 'requires_return', 'Changes Requested', 'Please update the start date.');
         $finalPolicy = Contract::where('title', 'Final policy')->firstOrFail();
+        $revisionContract = Contract::where('title', 'Agreement to revise')->firstOrFail();
 
         $this->actingAs($intern)->get(route('stay-tuned'))
             ->assertOk()
@@ -903,11 +904,28 @@ class ContractsWorkflowTest extends TestCase
             ->assertSee('Waiting for HR')
             ->assertSee('Revision requested')
             ->assertSee('Please update the start date.')
-            ->assertSee('href="'.route('admin.contracts').'#contract-'.$finalPolicy->id.'"', false);
+            ->assertSee('data-employee-contract-open', false)
+            ->assertSee('aria-controls="employee-contract-dialog-'.$finalPolicy->id.'"', false)
+            ->assertSee('data-contract-preview', false)
+            ->assertSee('action="'.route('admin.contracts.response.submit', $revisionContract).'"', false);
 
         $this->actingAs($intern)->get(route('admin.contracts'))
             ->assertOk()
             ->assertSee('id="contract-'.$finalPolicy->id.'"', false);
+
+        $this->withHeader('referer', route('stay-tuned'))->actingAs($intern)
+            ->post(route('admin.contracts.response.submit', $revisionContract), [
+                'employee_dashboard_contract_id' => $revisionContract->id,
+                'file' => UploadedFile::fake()->create('revised-agreement.pdf', 12, 'application/pdf'),
+            ])
+            ->assertRedirect(route('stay-tuned'))
+            ->assertSessionHas('status', 'Your completed contract was sent to HR for review.')
+            ->assertSessionHas('open_employee_contract', $revisionContract->id);
+        $this->assertDatabaseHas('contract_recipients', [
+            'contract_id' => $revisionContract->id,
+            'user_id' => $intern->id,
+            'status' => 'Submitted',
+        ]);
     }
 
     public function test_hr_can_create_and_send_a_sanitized_personalized_template_as_pdf_or_word(): void

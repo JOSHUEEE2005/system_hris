@@ -8,6 +8,14 @@ use Illuminate\View\View;
 
 class EmployeeDashboardController extends Controller
 {
+    private const PREVIEWABLE_MIME_TYPES = [
+        'application/pdf',
+        'image/jpeg',
+        'image/png',
+        'image/gif',
+        'image/webp',
+    ];
+
     public function __invoke(Request $request): View
     {
         $user = $request->user();
@@ -46,11 +54,22 @@ class EmployeeDashboardController extends Controller
             $contract = $assignment->contract;
             $state = $getState($assignment);
             $isReturnRequired = $contract->response_mode === 'requires_return';
+            $hasApprovedResponse = $assignment->status === 'Approved' && $assignment->returned_storage_path;
+            $previewMimeType = $hasApprovedResponse ? $assignment->returned_mime_type : $contract->mime_type;
 
             return [
                 'id' => $contract->id,
                 'title' => $contract->title,
                 'date' => ($assignment->received_at ?? $contract->sent_at ?? $assignment->created_at)?->format('M j, Y'),
+                'filename' => $hasApprovedResponse ? $assignment->returned_filename : $contract->original_filename,
+                'is_template' => $contract->content_html !== null && ! $hasApprovedResponse,
+                'is_previewable' => $hasApprovedResponse
+                    ? in_array($previewMimeType, self::PREVIEWABLE_MIME_TYPES, true)
+                    : ($contract->content_html !== null || in_array($previewMimeType, self::PREVIEWABLE_MIME_TYPES, true)),
+                'has_original_pdf' => (bool) $contract->original_pdf_path,
+                'has_returned_file' => (bool) $assignment->returned_storage_path,
+                'response_mode' => $contract->response_mode,
+                'recipient_status' => $assignment->status,
                 'instructions' => $isReturnRequired ? 'Complete and return for HR review' : 'Final copy',
                 'status' => match (true) {
                     $state === 'complete' && $isReturnRequired => 'Approved',

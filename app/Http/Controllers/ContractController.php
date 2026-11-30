@@ -775,7 +775,12 @@ class ContractController extends Controller
             ]);
         }
 
-        return back()->with('status', 'Your completed contract was sent to HR for review.');
+        $response = back()->with('status', 'Your completed contract was sent to HR for review.');
+        if ((string) $request->input('employee_dashboard_contract_id') === (string) $contract->getKey()) {
+            $response->with('open_employee_contract', $contract->getKey());
+        }
+
+        return $response;
     }
 
     public function downloadResponse(Request $request, Contract $contract, ContractRecipient $recipient): StreamedResponse

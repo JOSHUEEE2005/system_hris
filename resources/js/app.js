@@ -106,6 +106,54 @@ const contractRecipientSearch = document.getElementById('contract-recipient-sear
 const contractRecipientOptions = [...document.querySelectorAll('[data-contract-recipient-option]')];
 const contractResponseModeInputs = [...document.querySelectorAll('input[name="response_mode"]')];
 const noContractRecipientsMatch = document.getElementById('contract-recipient-search-empty');
+const employeeContractButtons = [...document.querySelectorAll('[data-employee-contract-open]')];
+const employeeContractDialogs = [...document.querySelectorAll('.employee-contract-dialog')];
+let employeeContractDialogTrigger = null;
+
+const openEmployeeContractDialog = (dialog, trigger) => {
+    if (!(dialog instanceof HTMLDialogElement) || dialog.open) return;
+
+    employeeContractDialogTrigger = trigger;
+    dialog.showModal();
+    document.body.style.overflow = 'hidden';
+    trigger?.setAttribute('aria-expanded', 'true');
+
+    const preview = dialog.querySelector('[data-contract-preview]');
+    if (preview instanceof HTMLIFrameElement && !preview.hasAttribute('src') && preview.dataset.src) {
+        preview.src = preview.dataset.src;
+    }
+};
+
+employeeContractButtons.forEach((button) => {
+    button.addEventListener('click', () => {
+        const dialogId = button.getAttribute('aria-controls');
+        const dialog = dialogId ? document.getElementById(dialogId) : null;
+        openEmployeeContractDialog(dialog, button);
+    });
+});
+
+employeeContractDialogs.forEach((dialog) => {
+    dialog.querySelectorAll('[data-close-employee-contract]').forEach((button) => {
+        button.addEventListener('click', () => dialog.close());
+    });
+    dialog.addEventListener('click', (event) => {
+        if (event.target === dialog) dialog.close();
+    });
+    dialog.addEventListener('close', () => {
+        document.body.style.overflow = '';
+        employeeContractDialogTrigger?.setAttribute('aria-expanded', 'false');
+        employeeContractDialogTrigger?.focus();
+        employeeContractDialogTrigger = null;
+    });
+});
+
+const autoOpenEmployeeContract = document.querySelector('[data-auto-open-employee-contract]');
+if (autoOpenEmployeeContract instanceof HTMLElement) {
+    const dialog = document.getElementById(`employee-contract-dialog-${autoOpenEmployeeContract.dataset.autoOpenEmployeeContract}`);
+    const trigger = employeeContractButtons.find((button) => button.getAttribute('aria-controls') === dialog?.id);
+    openEmployeeContractDialog(dialog, trigger || null);
+}
+
 let contractEditorRange = null;
 let personalContractsTrigger = null;
 let contractDetailsTrigger = null;
