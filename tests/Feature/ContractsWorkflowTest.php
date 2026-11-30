@@ -892,6 +892,7 @@ class ContractsWorkflowTest extends TestCase
         $addContract('Final policy', 'as_is', 'Opened');
         $addContract('Agreement awaiting review', 'requires_return', 'Submitted');
         $addContract('Agreement to revise', 'requires_return', 'Changes Requested', 'Please update the start date.');
+        $finalPolicy = Contract::where('title', 'Final policy')->firstOrFail();
 
         $this->actingAs($intern)->get(route('stay-tuned'))
             ->assertOk()
@@ -901,7 +902,12 @@ class ContractsWorkflowTest extends TestCase
             ->assertSee('1 item needs your attention')
             ->assertSee('Waiting for HR')
             ->assertSee('Revision requested')
-            ->assertSee('Please update the start date.');
+            ->assertSee('Please update the start date.')
+            ->assertSee('href="'.route('admin.contracts').'#contract-'.$finalPolicy->id.'"', false);
+
+        $this->actingAs($intern)->get(route('admin.contracts'))
+            ->assertOk()
+            ->assertSee('id="contract-'.$finalPolicy->id.'"', false);
     }
 
     public function test_hr_can_create_and_send_a_sanitized_personalized_template_as_pdf_or_word(): void

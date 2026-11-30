@@ -80,7 +80,11 @@
         @if ($recentContracts->isNotEmpty())
             <div class="employee-contract-list">
                 @foreach ($recentContracts as $contract)
-                    <article class="employee-contract-row">
+                    <a
+                        class="employee-contract-row"
+                        href="{{ route('admin.contracts') }}#contract-{{ $contract['id'] }}"
+                        aria-label="Open contract: {{ $contract['title'] }}"
+                    >
                         <div class="employee-contract-copy">
                             <div class="employee-contract-title-row">
                                 <h3>{{ $contract['title'] }}</h3>
@@ -90,8 +94,9 @@
                             @if ($contract['feedback'])
                                 <p class="employee-contract-feedback"><strong>HR feedback:</strong> {{ $contract['feedback'] }}</p>
                             @endif
+                            <span class="employee-contract-open-hint">Open contract <span aria-hidden="true">&rarr;</span></span>
                         </div>
-                    </article>
+                    </a>
                 @endforeach
             </div>
         @else
@@ -129,13 +134,16 @@
         .employee-contracts-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:9px}
         .employee-contracts-header .employee-dashboard-eyebrow{margin-bottom:2px}.employee-contracts-header>span{color:#71889a;font-size:10px}
         .employee-contract-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-        .employee-contract-row{min-width:0;border:1px solid #e5ebef;border-radius:8px;background:#fff;padding:9px 10px}
+        .employee-contract-row{display:block;min-width:0;border:1px solid #e5ebef;border-radius:8px;background:#fff;padding:9px 10px;color:inherit;text-decoration:none;transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease}
+        .employee-contract-row:hover{transform:translateY(-1px);border-color:#b9cbd8;box-shadow:0 3px 10px #142c4e12}
+        .employee-contract-row:focus-visible{outline:3px solid #0d5b88;outline-offset:2px}
         .employee-contract-copy{min-width:0}
         .employee-contract-title-row{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
         .employee-contract-copy h3{margin:1px 0 0;color:#173c56;font-size:11px;font-weight:700;line-height:1.35}
         .employee-contract-copy>p{margin:4px 0 0;color:#71889a;font-size:9px;line-height:1.35}
         .employee-contract-copy>p span{margin-left:4px;color:#92a0a9}
         .employee-contract-copy .employee-contract-feedback{color:#a34816}
+        .employee-contract-open-hint{display:inline-block;margin-top:6px;color:#07558a;font-size:9px;font-weight:800}
         .employee-contract-status{flex:none;border:1px solid transparent;border-radius:999px;padding:3px 7px;font-size:8px;font-weight:800;white-space:nowrap}
         .employee-contract-status.complete{border-color:#cfe8d8;background:#f1faf4;color:#17633b}
         .employee-contract-status.action{border-color:#f0dfb0;background:#fffaf0;color:#8a650b}

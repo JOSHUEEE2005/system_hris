@@ -48,6 +48,7 @@ class EmployeeDashboardController extends Controller
             $isReturnRequired = $contract->response_mode === 'requires_return';
 
             return [
+                'id' => $contract->id,
                 'title' => $contract->title,
                 'date' => ($assignment->received_at ?? $contract->sent_at ?? $assignment->created_at)?->format('M j, Y'),
                 'instructions' => $isReturnRequired ? 'Complete and return for HR review' : 'Final copy',

@@ -109,6 +109,7 @@
                     @endphp
                     <article
                         class="contract-card"
+                        id="contract-{{ $contract->id }}"
                         data-contract-card
                         data-contract-index="{{ $loop->index }}"
                         data-folder-id="{{ $contract->folder_id ?? '' }}"
