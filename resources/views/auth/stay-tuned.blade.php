@@ -56,7 +56,7 @@
                 <h2 id="employee-next-step-title">Your submission is with HR</h2>
                 <p>{{ $awaitingHrReview }} {{ $awaitingHrReview === 1 ? 'contract is' : 'contracts are' }} waiting for review.</p>
             @elseif ($totalContracts > 0)
-                <h2 id="employee-next-step-title">You’re all caught up</h2>
+                <h2 id="employee-next-step-title">You are all caught up</h2>
                 <p>Your assigned contracts are complete. New documents from HR will appear here.</p>
             @else
                 <h2 id="employee-next-step-title">No action needed</h2>
@@ -98,43 +98,45 @@
     </section>
 
     <style>
-        .employee-dashboard-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:0 0 16px}
+        .sa-head{margin-bottom:12px}
+        .employee-dashboard-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 12px}
         .employee-dashboard-eyebrow{margin:0 0 5px;color:#71889a;font-size:10px;font-weight:800;letter-spacing:.13em}
-        .employee-dashboard-heading h2{margin:0;color:#142c4e;font-family:Manrope,sans-serif;font-size:23px;letter-spacing:-.03em}
+        .employee-dashboard-heading h2{margin:0;color:#142c4e;font-family:Manrope,sans-serif;font-size:21px;letter-spacing:-.03em}
         .employee-dashboard-heading>div:first-child>p:last-child{margin:5px 0 0;color:#71889a;font-size:12px}
-        .employee-profile-summary{display:flex;align-items:center;gap:10px;min-width:190px;border:1px solid #dfe6eb;border-radius:9px;background:#fff;padding:9px 12px}
-        .employee-profile-initial{display:grid;width:35px;height:35px;flex:none;place-items:center;border-radius:50%;background:#e8f0f6;color:#07558a;font-size:13px;font-weight:800}
+        .employee-profile-summary{display:flex;align-items:center;gap:9px;min-width:180px;border:1px solid #dfe6eb;border-radius:9px;background:#fff;padding:7px 10px}
+        .employee-profile-initial{display:grid;width:31px;height:31px;flex:none;place-items:center;border-radius:50%;background:#e8f0f6;color:#07558a;font-size:12px;font-weight:800}
         .employee-profile-summary>span:last-child{display:grid;gap:2px}.employee-profile-summary strong{color:#173c56;font-size:11px}.employee-profile-summary small{color:#71889a;font-size:10px}
-        .employee-dashboard-overview{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(240px,.85fr);align-items:stretch;gap:14px;margin-bottom:14px}
-        .employee-progress-card,.employee-next-step{padding:17px 19px}
+        .employee-dashboard-overview{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(240px,.85fr);align-items:start;gap:12px;margin-bottom:12px}
+        .employee-progress-card,.employee-next-step{padding:14px 16px}
         .employee-progress-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
         .employee-progress-header .employee-dashboard-eyebrow{margin-bottom:3px}.employee-progress-header h2,.employee-contracts-header h2{margin:0;color:#142c4e;font-family:Manrope,sans-serif;font-size:17px;letter-spacing:-.02em}
-        .employee-progress-header p:not(.employee-dashboard-eyebrow){margin:5px 0 0;color:#71889a;font-size:11px}
+        .employee-progress-header p:not(.employee-dashboard-eyebrow){margin:4px 0 0;color:#71889a;font-size:10px}
         .employee-progress-percent{color:#07558a;font-family:Manrope,sans-serif;font-size:29px;line-height:1}.employee-progress-percent span{font-size:14px}
-        .employee-progress-track{height:9px;margin:13px 0 12px;overflow:hidden;border-radius:999px;background:#e8edf1}.employee-progress-track span{display:block;height:100%;border-radius:inherit;background:#17835d;transition:width .25s ease}
-        .employee-progress-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-top:10px;border-top:1px solid #edf1f4}
+        .employee-progress-track{height:8px;margin:9px 0 8px;overflow:hidden;border-radius:999px;background:#e8edf1}.employee-progress-track span{display:block;height:100%;border-radius:inherit;background:#17835d;transition:width .25s ease}
+        .employee-progress-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding-top:7px;border-top:1px solid #edf1f4}
         .employee-progress-stats>div{display:grid;grid-template-columns:8px minmax(0,1fr) auto;align-items:center;gap:6px;color:#526b7c;font-size:10px}
         .employee-progress-stats strong{color:#173c56;font-size:13px}
         .employee-status-dot{width:7px;height:7px;border-radius:50%;background:#94a3b8}.employee-status-dot.complete{background:#17835d}.employee-status-dot.action{background:#d39a1e}.employee-status-dot.review{background:#d46b2d}
-        .employee-next-step{display:flex;flex-direction:column;align-items:flex-start;border-top:3px solid #0d5b88}
+        .employee-next-step{align-self:start;border-top:3px solid #0d5b88}
         .employee-next-step h2{margin:1px 0 0;color:#142c4e;font-family:Manrope,sans-serif;font-size:16px;line-height:1.35}
-        .employee-next-step>p:not(.employee-dashboard-eyebrow){margin:6px 0 0;color:#71889a;font-size:11px;line-height:1.55}
-        .employee-next-step-link{display:inline-flex;align-items:center;gap:6px;margin-top:auto;padding-top:12px;color:#07558a;font-size:11px;font-weight:800}
+        .employee-next-step>p:not(.employee-dashboard-eyebrow){margin:5px 0 0;color:#71889a;font-size:10px;line-height:1.45}
+        .employee-next-step-link{display:inline-flex;align-items:center;gap:6px;margin-top:8px;color:#07558a;font-size:10px;font-weight:800}
         .employee-next-step-link:hover{text-decoration:underline}
-        .employee-contracts-card{padding:17px 19px}
-        .employee-contracts-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+        .employee-contracts-card{padding:14px 16px}
+        .employee-contracts-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:3px}
         .employee-contracts-header .employee-dashboard-eyebrow{margin-bottom:3px}.employee-contracts-header>span{color:#71889a;font-size:10px}
         .employee-contract-list{display:grid}
-        .employee-contract-row{display:flex;align-items:center;justify-content:space-between;gap:14px;border-top:1px solid #edf1f4;padding:11px 0}
-        .employee-contract-copy{min-width:0}        .employee-contract-copy h3{margin:0;color:#173c56;font-size:12px;font-weight:700}
-        .employee-contract-copy>p{margin:4px 0 0;color:#71889a;font-size:10px;line-height:1.45}.employee-contract-copy>p span{color:#92a0a9}
+        .employee-contract-row{display:flex;align-items:center;justify-content:space-between;gap:14px;border-top:1px solid #edf1f4;padding:7px 0}
+        .employee-contract-copy{min-width:0}
+        .employee-contract-copy h3{margin:0;color:#173c56;font-size:12px;font-weight:700}
+        .employee-contract-copy>p{margin:2px 0 0;color:#71889a;font-size:10px;line-height:1.35}.employee-contract-copy>p span{color:#92a0a9}
         .employee-contract-copy .employee-contract-feedback{color:#a34816}
         .employee-contract-status{flex:none;border:1px solid transparent;border-radius:999px;padding:4px 8px;font-size:9px;font-weight:800;white-space:nowrap}
         .employee-contract-status.complete{border-color:#cfe8d8;background:#f1faf4;color:#17633b}
         .employee-contract-status.action{border-color:#f0dfb0;background:#fffaf0;color:#8a650b}
         .employee-contract-status.review,.employee-contract-status.revision{border-color:#f0d7c4;background:#fff6ef;color:#9a4c1b}
-        .employee-contract-empty{margin:0;border-top:1px solid #edf1f4;padding:18px 0 3px;color:#71889a;font-size:11px}
-        @media(max-width:850px){.employee-dashboard-overview{grid-template-columns:1fr}}
+        .employee-contract-empty{margin:0;border-top:1px solid #edf1f4;padding:12px 0 2px;color:#71889a;font-size:11px}
+        @media(max-width:850px){.employee-dashboard-overview{grid-template-columns:1fr}.employee-next-step{width:100%}}
         @media(max-width:560px){.employee-dashboard-heading{align-items:flex-start;flex-direction:column;gap:12px}.employee-profile-summary{width:100%}.employee-progress-card,.employee-next-step,.employee-contracts-card{padding:15px}.employee-progress-stats{grid-template-columns:1fr;gap:9px}.employee-contract-row{align-items:flex-start;flex-direction:column;gap:7px}.employee-contract-status{align-self:flex-start}}
         @media(prefers-reduced-motion:reduce){.employee-progress-track span{transition:none}}
     </style>
