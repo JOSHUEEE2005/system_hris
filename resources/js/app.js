@@ -505,7 +505,8 @@ const openPersonalContracts = (trigger) => {
         personalContractsTitle.textContent = `Contracts sent to ${name}`;
     }
     if (personalContractsDescription instanceof HTMLElement) {
-        personalContractsDescription.textContent = 'See each contract, whether a response is required, and its current HR approval status.';
+        const contractCount = matchingCards.length;
+        personalContractsDescription.textContent = `${contractCount} ${contractCount === 1 ? 'contract' : 'contracts'} · Review status and manage this recipient's access.`;
     }
     personalContractsList.replaceChildren();
 
@@ -543,6 +544,9 @@ const openPersonalContracts = (trigger) => {
             ? 'Return requested · HR approval required'
             : 'Final copy · no response needed';
 
+        const metadata = document.createElement('div');
+        metadata.className = 'contract-recipient-contract-metadata';
+
         const status = document.createElement('p');
         status.className = 'contract-recipient-contract-status';
         const isAwaitingApproval = responseRequired && recipientStatusLabel === 'Submitted for review';
@@ -569,10 +573,11 @@ const openPersonalContracts = (trigger) => {
                         ? 'complete'
                         : 'neutral',
         );
+        metadata.append(mode, status);
 
         const openDetails = document.createElement('button');
         openDetails.type = 'button';
-        openDetails.className = 'contract-action-secondary';
+        openDetails.className = 'contract-action-primary contract-recipient-contract-open';
         openDetails.textContent = responseRequired ? 'Review contract' : 'View contract';
         openDetails.addEventListener('click', () => {
             const detailsTrigger = card.querySelector('[data-contract-details-open]');
@@ -584,33 +589,44 @@ const openPersonalContracts = (trigger) => {
 
         const actions = document.createElement('div');
         actions.className = 'contract-recipient-contract-actions';
+        const actionsHeading = document.createElement('span');
+        actionsHeading.className = 'contract-recipient-contract-actions-heading';
+        actionsHeading.textContent = 'Access controls';
+        actions.append(actionsHeading);
+
+        const removeAction = document.createElement('div');
+        removeAction.className = 'contract-recipient-contract-action';
         const removeAccessForm = createRecipientContractAction(
             recipientStatus.dataset.recipientRemovalUrl,
             'Remove from this person',
             'contract-action-secondary',
             `Remove ${name}'s access to "${title}"? They will no longer be able to view or download it.`,
         );
-        if (removeAccessForm) actions.append(removeAccessForm);
+        if (removeAccessForm) removeAction.append(removeAccessForm);
 
         const removeWarning = document.createElement('small');
         removeWarning.className = 'contract-recipient-contract-remove-warning';
         removeWarning.textContent = `Only ${name} loses access; other recipients keep this contract.`;
-        actions.append(removeWarning);
+        removeAction.append(removeWarning);
+        actions.append(removeAction);
 
+        const deleteAction = document.createElement('div');
+        deleteAction.className = 'contract-recipient-contract-action is-danger';
         const deleteContractForm = createRecipientContractAction(
             card.dataset.contractDeleteUrl,
             'Delete for everyone',
             'contract-delete-button',
             `Permanently delete "${title}" for all recipients? The contract and its stored files will be removed.`,
         );
-        if (deleteContractForm) actions.append(deleteContractForm);
+        if (deleteContractForm) deleteAction.append(deleteContractForm);
 
         const deleteWarning = document.createElement('small');
         deleteWarning.className = 'contract-recipient-contract-delete-warning';
         deleteWarning.textContent = 'Deleting removes this contract for every recipient.';
-        actions.append(deleteWarning);
+        deleteAction.append(deleteWarning);
+        actions.append(deleteAction);
 
-        row.append(header, mode, status, openDetails, actions);
+        row.append(header, metadata, openDetails, actions);
         personalContractsList.append(row);
     });
 
