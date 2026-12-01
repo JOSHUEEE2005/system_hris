@@ -113,6 +113,12 @@
                         data-contract-card
                         @if (! $canManageContracts)
                             data-employee-contract-card
+                            role="button"
+                            tabindex="0"
+                            aria-haspopup="dialog"
+                            aria-controls="employee-contract-details-dialog"
+                            aria-expanded="false"
+                            aria-label="Open contract details for {{ $contract->title }}"
                             data-employee-preview-url="{{ $isPreviewable ? route('admin.contracts.preview', [$contract, 'track_open' => 1]) : '' }}"
                         @endif
                         data-contract-index="{{ $loop->index }}"
@@ -131,11 +137,8 @@
                                 <div class="contract-file-placeholder">
                                     <span>{{ $fileExtension }}</span>
                                     <strong>{{ $isPreviewable ? 'Preview available' : 'File preview' }}</strong>
-                                    <small>{{ $isPreviewable ? 'Open preview to view this file' : 'Download to view this file type' }}</small>
+                                    <small>{{ $isPreviewable ? ($canManageContracts ? 'Open preview to view this file' : 'Select this contract to preview it') : 'Download to view this file type' }}</small>
                                 </div>
-                            @endif
-                            @if ($isPreviewable && ! $canManageContracts)
-                                <a class="contract-preview-link" href="{{ route('admin.contracts.preview', [$contract, 'track_open' => 1]) }}" target="_blank" rel="noopener">Open preview</a>
                             @endif
                         </div>
                         <div class="contract-card-body">
@@ -144,10 +147,10 @@
                                     @if ($canManageContracts)
                                         <h3>{{ $contract->title }}</h3>
                                     @else
-                                        <button class="employee-contract-open-trigger" type="button" data-employee-contract-open aria-haspopup="dialog">
+                                        <div class="employee-contract-open-trigger">
                                             <span>{{ $contract->title }}</span>
                                             <small>View details and actions</small>
-                                        </button>
+                                        </div>
                                     @endif
                                     <p class="contract-filename" title="{{ $displayFilename }}">{{ $displayFilename }}</p>
                                 </div>

@@ -229,10 +229,16 @@ const openEmployeeContractDetails = (trigger) => {
     employeeContractDetailsDialog.showModal();
 };
 
-document.querySelectorAll('[data-employee-contract-open]').forEach((trigger) => {
-    trigger.setAttribute('aria-controls', 'employee-contract-details-dialog');
-    trigger.setAttribute('aria-expanded', 'false');
-    trigger.addEventListener('click', () => openEmployeeContractDetails(trigger));
+document.querySelectorAll('[data-employee-contract-card]').forEach((card) => {
+    card.addEventListener('click', (event) => {
+        if (event.target instanceof Element && event.target.closest('a, button, input, select, textarea, form, label')) return;
+        openEmployeeContractDetails(card);
+    });
+    card.addEventListener('keydown', (event) => {
+        if (event.target !== card || (event.key !== 'Enter' && event.key !== ' ')) return;
+        event.preventDefault();
+        openEmployeeContractDetails(card);
+    });
 });
 
 employeeContractDetailsDialog?.querySelectorAll('[data-close-employee-contract-modal]').forEach((button) => {
@@ -256,8 +262,7 @@ employeeContractDetailsDialog?.addEventListener('close', () => {
 const autoOpenEmployeeContractDetails = document.querySelector('[data-auto-open-employee-contract-modal]');
 if (autoOpenEmployeeContractDetails instanceof HTMLElement) {
     const contractCard = document.getElementById(`contract-${autoOpenEmployeeContractDetails.dataset.autoOpenEmployeeContractModal}`);
-    const trigger = contractCard?.querySelector('[data-employee-contract-open]');
-    if (trigger instanceof HTMLElement) openEmployeeContractDetails(trigger);
+    if (contractCard instanceof HTMLElement) openEmployeeContractDetails(contractCard);
 }
 
 let contractEditorRange = null;
