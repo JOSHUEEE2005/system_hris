@@ -36,6 +36,9 @@
         .sa-header-icon-button:focus-visible{outline:2px solid #142c4e;outline-offset:2px}
         .sa-layout{display:block;width:auto;margin:clamp(14px,2vw,24px) clamp(12px,2vw,22px) 32px;padding:0}
         .sa-main{--sa-main-padding:clamp(18px,2.4vw,30px);width:100%;min-width:0;padding:var(--sa-main-padding);border-radius:14px;background:#e2e7ea;box-shadow:0 10px 32px #173b5916}
+        .sa-layout-contracts{margin-top:clamp(8px,1vw,14px)}
+        .sa-main.sa-main-contracts{background:radial-gradient(ellipse at 92% 0%,#dceef7 0,transparent 34%),linear-gradient(135deg,#f8fbfd 0%,#eef5f8 58%,#e9f1f6 100%)}
+        .sa-main.sa-main-contracts .sa-head{background:linear-gradient(110deg,#142c4e 0%,#164667 68%,#0d6487 100%);border-bottom:3px solid #e4bb45}
         .sa-head{display:flex;flex-direction:row;align-items:center;justify-content:space-between;min-height:70px;margin:calc(0px - var(--sa-main-padding)) calc(0px - var(--sa-main-padding)) clamp(18px,2vw,24px);padding:18px clamp(20px,2.8vw,32px);background:#142c4e;color:#fff;border-radius:14px 14px 0 0}
         .sa-head h1{margin:0;color:#fff;font-size:22px;letter-spacing:-.02em}
         .sa-head>strong{font-size:19px}
@@ -218,8 +221,8 @@
             </div>
         </div>
         </header>
-        <div class="sa-layout">
-            <main class="sa-main">{{ $slot }}</main>
+        <div class="sa-layout {{ request()->routeIs('admin.contracts') ? 'sa-layout-contracts' : '' }}">
+            <main class="sa-main {{ request()->routeIs('admin.contracts') ? 'sa-main-contracts' : '' }}">{{ $slot }}</main>
         </div>
     </div>
 </body>
