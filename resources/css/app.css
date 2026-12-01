@@ -769,15 +769,11 @@ html[data-theme="dark"] .trend-point { fill: #152838; stroke: #91c6d4; }
 .contract-recipient-contract-status.hr-review::before { background: #ea580c; }
 .contract-recipient-contract-status.neutral { color: #64748b; }
 .contract-recipient-contract-open { grid-area: open; min-height: 38px; padding: 8px 10px; font-size: 10px; }
-.contract-recipient-contract-actions { display: grid; grid-area: actions; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; border-top: 1px solid #e8eef3; padding-top: 12px; }
-.contract-recipient-contract-actions-heading { grid-column: 1 / -1; color: #587489; font-size: 9px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
-.contract-recipient-contract-action { display: grid; align-content: start; justify-items: start; gap: 5px; border: 1px solid #e7edf2; border-radius: 8px; background: #f9fbfc; padding: 9px; }
-.contract-recipient-contract-action.is-danger { border-color: #f1ddda; background: #fffafa; }
-.contract-recipient-contract-actions form { width: 100%; margin: 0; }
-.contract-recipient-contract-actions .contract-action-secondary, .contract-recipient-contract-actions .contract-delete-button { width: 100%; min-height: 33px; margin: 0; padding: 7px 10px; font-size: 10px; }
+.contract-recipient-contract-actions { display: grid; grid-area: actions; grid-template-columns: minmax(0, 1fr) max-content max-content; align-items: center; gap: 9px; border-top: 1px solid #e8eef3; padding-top: 10px; }
+.contract-recipient-contract-actions-heading { color: #718494; font-size: 9px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
+.contract-recipient-contract-actions form { width: auto; margin: 0; }
+.contract-recipient-contract-actions .contract-action-secondary, .contract-recipient-contract-actions .contract-delete-button { width: auto; min-height: 32px; margin: 0; padding: 7px 11px; font-size: 10px; white-space: nowrap; }
 .contract-recipient-contract-actions .contract-delete-button { border-radius: 7px; }
-.contract-recipient-contract-remove-warning, .contract-recipient-contract-delete-warning { color: #718494; font-size: 9px; line-height: 1.4; }
-.contract-recipient-contract-delete-warning { color: #9a5c55; }
 .contract-recipient-contract-empty { margin: 0; padding: 12px 4px; color: #71889a; font-size: 12px; }
 .contract-details-body { max-height: min(70vh, 680px); overflow-y: auto; padding: 20px; }
 .contract-details-section + .contract-details-section { margin-top: 22px; border-top: 1px solid #e8eef3; padding-top: 18px; }
@@ -950,9 +946,10 @@ html[data-theme="dark"] .trend-point { fill: #152838; stroke: #91c6d4; }
     .contract-recipient-contracts-panel .contract-modal-header { align-items: flex-start; padding: 16px; }
     .contract-recipient-contract-list { gap: 10px; padding: 12px; }
     .contract-recipient-contract-row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "header" "metadata" "open" "actions"; gap: 10px; padding: 12px; }
-    .contract-recipient-contract-header { align-items: flex-start; flex-direction: column; gap: 4px; }
-    .contract-recipient-contract-actions { grid-template-columns: minmax(0, 1fr); }
-    .contract-recipient-contract-actions-heading { grid-column: auto; }
+    .contract-recipient-contract-header { align-items: center; }
+    .contract-recipient-contract-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .contract-recipient-contract-actions-heading { grid-column: 1 / -1; }
+    .contract-recipient-contract-actions form, .contract-recipient-contract-actions .contract-action-secondary, .contract-recipient-contract-actions .contract-delete-button { width: 100%; white-space: normal; }
     .contract-recipient-modes { grid-template-columns: 1fr; }
     .contract-modal-actions { position: sticky; bottom: -17px; margin: 18px -17px -17px; padding: 12px 17px; background: #fff; }
 }

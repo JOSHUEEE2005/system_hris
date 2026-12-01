@@ -506,7 +506,7 @@ const openPersonalContracts = (trigger) => {
     }
     if (personalContractsDescription instanceof HTMLElement) {
         const contractCount = matchingCards.length;
-        personalContractsDescription.textContent = `${contractCount} ${contractCount === 1 ? 'contract' : 'contracts'} · Review status and manage this recipient's access.`;
+        personalContractsDescription.textContent = `${contractCount} ${contractCount === 1 ? 'contract' : 'contracts'} · Remove access for this person only, or delete for everyone.`;
     }
     personalContractsList.replaceChildren();
 
@@ -541,8 +541,8 @@ const openPersonalContracts = (trigger) => {
         const mode = document.createElement('p');
         mode.className = `contract-recipient-contract-mode ${responseRequired ? 'response-required' : 'final-copy'}`;
         mode.textContent = responseRequired
-            ? 'Return requested · HR approval required'
-            : 'Final copy · no response needed';
+            ? 'Return requested'
+            : 'Final copy';
 
         const metadata = document.createElement('div');
         metadata.className = 'contract-recipient-contract-metadata';
@@ -591,40 +591,24 @@ const openPersonalContracts = (trigger) => {
         actions.className = 'contract-recipient-contract-actions';
         const actionsHeading = document.createElement('span');
         actionsHeading.className = 'contract-recipient-contract-actions-heading';
-        actionsHeading.textContent = 'Access controls';
+        actionsHeading.textContent = 'Recipient access';
         actions.append(actionsHeading);
 
-        const removeAction = document.createElement('div');
-        removeAction.className = 'contract-recipient-contract-action';
         const removeAccessForm = createRecipientContractAction(
             recipientStatus.dataset.recipientRemovalUrl,
             'Remove from this person',
             'contract-action-secondary',
             `Remove ${name}'s access to "${title}"? They will no longer be able to view or download it.`,
         );
-        if (removeAccessForm) removeAction.append(removeAccessForm);
+        if (removeAccessForm) actions.append(removeAccessForm);
 
-        const removeWarning = document.createElement('small');
-        removeWarning.className = 'contract-recipient-contract-remove-warning';
-        removeWarning.textContent = `Only ${name} loses access; other recipients keep this contract.`;
-        removeAction.append(removeWarning);
-        actions.append(removeAction);
-
-        const deleteAction = document.createElement('div');
-        deleteAction.className = 'contract-recipient-contract-action is-danger';
         const deleteContractForm = createRecipientContractAction(
             card.dataset.contractDeleteUrl,
             'Delete for everyone',
             'contract-delete-button',
             `Permanently delete "${title}" for all recipients? The contract and its stored files will be removed.`,
         );
-        if (deleteContractForm) deleteAction.append(deleteContractForm);
-
-        const deleteWarning = document.createElement('small');
-        deleteWarning.className = 'contract-recipient-contract-delete-warning';
-        deleteWarning.textContent = 'Deleting removes this contract for every recipient.';
-        deleteAction.append(deleteWarning);
-        actions.append(deleteAction);
+        if (deleteContractForm) actions.append(deleteContractForm);
 
         row.append(header, metadata, openDetails, actions);
         personalContractsList.append(row);
