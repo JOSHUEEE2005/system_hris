@@ -45,6 +45,7 @@ Route::middleware(['auth', 'active'])->prefix('admin')->name('admin.')->group(fu
     Route::middleware('permission:contracts.view|contracts.manage')->group(function () {
         Route::get('/contracts', [ContractController::class, 'index'])->name('contracts');
         Route::get('/contracts/{contract}/preview', [ContractController::class, 'preview'])->name('contracts.preview');
+        Route::post('/contracts/{contract}/opened', [ContractController::class, 'markOpened'])->name('contracts.opened');
         Route::get('/contracts/{contract}/download', [ContractController::class, 'download'])->name('contracts.download');
         Route::post('/contracts/{contract}/response', [ContractController::class, 'submitResponse'])->name('contracts.response.submit');
         Route::get('/contracts/{contract}/my-response', [ContractController::class, 'downloadOwnResponse'])->name('contracts.response.own-download');

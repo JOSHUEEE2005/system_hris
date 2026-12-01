@@ -10,6 +10,7 @@ use App\Models\Department;
 use App\Models\User;
 use App\Services\ContractDocumentService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -645,6 +646,37 @@ class ContractController extends Controller
         }
 
         return $response;
+    }
+
+    public function markOpened(Request $request, Contract $contract): JsonResponse
+    {
+        $this->authorizeAccess($request, $contract);
+        $this->markOpenedIfRecipient($request, $contract, 'details');
+
+        $recipient = $contract->recipients()
+            ->where('user_id', $request->user()->id)
+            ->firstOrFail();
+        $statusClass = match ($recipient->status) {
+            'Approved' => 'opened',
+            'Submitted' => 'review',
+            'Changes Requested' => 'revision',
+            default => $contract->response_mode === 'requires_return'
+                ? 'pending'
+                : ($recipient->opened_at ? 'opened' : 'pending'),
+        };
+        $statusLabel = match ($recipient->status) {
+            'Approved' => 'Approved',
+            'Submitted' => 'With HR for review',
+            'Changes Requested' => 'Revision requested',
+            'Opened' => $contract->response_mode === 'requires_return' ? 'Return needed' : 'Opened',
+            default => 'Not opened',
+        };
+
+        return response()->json([
+            'opened_at' => $recipient->opened_at?->toISOString(),
+            'status_class' => $statusClass,
+            'status_label' => $statusLabel,
+        ]);
     }
 
     public function download(Request $request, Contract $contract, ContractDocumentService $documents): StreamedResponse

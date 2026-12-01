@@ -163,6 +163,7 @@ const employeeContractResponseSlot = document.querySelector('[data-employee-cont
 const employeeContractPreview = document.querySelector('[data-employee-contract-preview]');
 const employeeContractNoPreview = document.querySelector('[data-employee-contract-no-preview]');
 const employeeContractPreviewLink = document.querySelector('[data-employee-contract-open-preview]');
+const employeeContractOpenError = document.querySelector('[data-employee-contract-open-error]');
 const employeeContractMovedNodes = [];
 let employeeContractDetailsTrigger = null;
 
@@ -227,6 +228,38 @@ const openEmployeeContractDetails = (trigger) => {
     moveEmployeeContractDetails(card, '.contract-response-panel', employeeContractResponseSlot);
     trigger.setAttribute('aria-expanded', 'true');
     employeeContractDetailsDialog.showModal();
+    void recordEmployeeContractOpened(card);
+};
+
+const recordEmployeeContractOpened = async (card) => {
+    if (!card.dataset.employeeOpenUrl || !card.dataset.employeeCsrfToken) return;
+
+    if (employeeContractOpenError instanceof HTMLElement) employeeContractOpenError.hidden = true;
+
+    try {
+        const response = await fetch(card.dataset.employeeOpenUrl, {
+            method: 'POST',
+            headers: {
+                Accept: 'application/json',
+                'X-CSRF-TOKEN': card.dataset.employeeCsrfToken,
+            },
+            credentials: 'same-origin',
+        });
+        if (!response.ok) throw new Error(`Open tracking failed with HTTP ${response.status}`);
+
+        const result = await response.json();
+        const badge = card.querySelector('.contract-status-badge');
+        if (badge instanceof HTMLElement) {
+            badge.textContent = result.status_label;
+            badge.className = `contract-status-badge ${result.status_class}`;
+        }
+    } catch (error) {
+        if (employeeContractOpenError instanceof HTMLElement) {
+            employeeContractOpenError.hidden = false;
+        } else {
+            console.error('Unable to mark the opened contract.', error);
+        }
+    }
 };
 
 document.querySelectorAll('[data-employee-contract-card]').forEach((card) => {

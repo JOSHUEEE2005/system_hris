@@ -495,6 +495,44 @@ class ContractsWorkflowTest extends TestCase
         $this->assertEquals($openedAt, $contract->recipients()->firstOrFail()->fresh()->opened_at);
     }
 
+    public function test_opening_employee_contract_details_marks_a_non_previewable_file_as_opened(): void
+    {
+        $department = Department::where('department_name', 'Chamber Services')->firstOrFail();
+        $hr = $this->createUser('HR Manager', 'hr@example.com', 'super-admin');
+        $recipient = $this->createUser('Jamie Rivera', 'jamie@example.com', 'employee', $department->id);
+        $otherUser = $this->createUser('Taylor Park', 'taylor@example.com', 'employee', $department->id);
+
+        $this->actingAs($hr)->post(route('admin.contracts.store'), [
+            'title' => 'Non-previewable agreement',
+            'file' => UploadedFile::fake()->create('agreement.docx', 12, 'application/octet-stream'),
+            'recipient_type' => 'individual',
+            'recipient_ids' => [$recipient->id],
+        ])->assertRedirect();
+        $contract = Contract::with('recipients')->firstOrFail();
+        $recipientRecord = $contract->recipients->firstOrFail();
+
+        $this->actingAs($recipient)->get(route('admin.contracts'))
+            ->assertOk()
+            ->assertSee('data-employee-open-url="'.route('admin.contracts.opened', $contract).'"', false);
+        $this->actingAs($otherUser)->post(route('admin.contracts.opened', $contract))
+            ->assertForbidden();
+
+        $this->actingAs($recipient)->post(route('admin.contracts.opened', $contract))
+            ->assertOk()
+            ->assertJson([
+                'status_label' => 'Opened',
+                'status_class' => 'opened',
+            ])
+            ->assertJsonStructure(['opened_at', 'status_class', 'status_label']);
+        $this->assertSame('Opened', $recipientRecord->fresh()->status);
+        $this->assertNotNull($recipientRecord->fresh()->opened_at);
+        $this->assertDatabaseHas('audit_logs', [
+            'event_key' => 'contract.opened',
+            'entity_id' => (string) $contract->id,
+            'details->source' => 'details',
+        ]);
+    }
+
     public function test_department_contracts_are_assigned_to_active_users_in_that_department_only(): void
     {
         $department = Department::where('department_name', 'Dual Training')->firstOrFail();

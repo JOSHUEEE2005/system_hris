@@ -119,6 +119,8 @@
                             aria-controls="employee-contract-details-dialog"
                             aria-expanded="false"
                             aria-label="Open contract details for {{ $contract->title }}"
+                            data-employee-open-url="{{ route('admin.contracts.opened', $contract) }}"
+                            data-employee-csrf-token="{{ csrf_token() }}"
                             data-employee-preview-url="{{ $isPreviewable ? route('admin.contracts.preview', [$contract, 'track_open' => 1]) : '' }}"
                         @endif
                         data-contract-index="{{ $loop->index }}"
@@ -419,6 +421,7 @@
                 </section>
                 <aside class="employee-contract-details-actions">
                     <div class="employee-contract-details-status" data-employee-contract-modal-status></div>
+                    <p class="contract-response-message revision" data-employee-contract-open-error role="alert" hidden>We couldn't mark this contract as opened. Please close it and try again.</p>
                     <div data-employee-contract-actions-slot></div>
                     <div data-employee-contract-response-slot></div>
                 </aside>
