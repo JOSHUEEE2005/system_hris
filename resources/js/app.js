@@ -69,6 +69,9 @@ const contractDetailsTitle = document.getElementById('contract-details-title');
 const contractDetailsDescription = document.getElementById('contract-details-description');
 const contractDetailsRecipientSlot = document.getElementById('contract-details-recipient-slot');
 const contractDetailsActionsSlot = document.getElementById('contract-details-actions-slot');
+const contractDetailsPreview = contractDetailsModal?.querySelector('[data-contract-details-preview]');
+const contractDetailsPreviewUnavailable = contractDetailsModal?.querySelector('[data-contract-details-preview-unavailable]');
+const contractDetailsPreviewLink = contractDetailsModal?.querySelector('[data-contract-details-preview-link]');
 const contractOpenButton = document.getElementById('open-contract-modal');
 const contractForm = document.querySelector('#contract-modal form.contract-form');
 const contractDeleteForm = document.getElementById('contract-delete-form');
@@ -435,6 +438,15 @@ const restoreContractDetailsNodes = () => {
 
 const closeContractDetails = (restoreFocus = true) => {
     if (!(contractDetailsModal instanceof HTMLElement) || contractDetailsModal.hidden) return;
+    if (contractDetailsPreview instanceof HTMLIFrameElement) {
+        contractDetailsPreview.removeAttribute('src');
+        contractDetailsPreview.hidden = true;
+    }
+    if (contractDetailsPreviewUnavailable instanceof HTMLElement) contractDetailsPreviewUnavailable.hidden = true;
+    if (contractDetailsPreviewLink instanceof HTMLAnchorElement) {
+        contractDetailsPreviewLink.removeAttribute('href');
+        contractDetailsPreviewLink.hidden = true;
+    }
     restoreContractDetailsNodes();
     contractDetailsModal.hidden = true;
     selectedPersonalContractUser = '';
@@ -625,6 +637,9 @@ const openContractDetails = (trigger, focusTrigger = trigger, recipientUserId = 
         !(contractDetailsModal instanceof HTMLElement)
         || !(contractDetailsRecipientSlot instanceof HTMLElement)
         || !(contractDetailsActionsSlot instanceof HTMLElement)
+        || !(contractDetailsPreview instanceof HTMLIFrameElement)
+        || !(contractDetailsPreviewUnavailable instanceof HTMLElement)
+        || !(contractDetailsPreviewLink instanceof HTMLAnchorElement)
     ) return;
 
     closeContractDetails(false);
@@ -636,6 +651,12 @@ const openContractDetails = (trigger, focusTrigger = trigger, recipientUserId = 
     });
 
     const title = card.querySelector('.contract-title-row h3')?.textContent?.trim() || 'Contract';
+    const filename = card.querySelector('.contract-filename')?.textContent?.trim() || '';
+    const sentDate = card.querySelector('.contract-card-meta span')?.textContent?.trim() || '';
+    const previewElement = card.querySelector('.contract-preview iframe, .contract-preview img');
+    const previewUrl = previewElement instanceof HTMLIFrameElement || previewElement instanceof HTMLImageElement
+        ? previewElement.getAttribute('src') || ''
+        : '';
     const recipientDetails = card.querySelector('[data-contract-recipient-status-list]');
     const contractActions = card.querySelector('[data-contract-card-actions]');
     const moveIntoModal = (element, slot) => {
@@ -648,12 +669,20 @@ const openContractDetails = (trigger, focusTrigger = trigger, recipientUserId = 
 
     if (contractDetailsTitle instanceof HTMLElement) contractDetailsTitle.textContent = title;
     if (contractDetailsDescription instanceof HTMLElement) {
-        const selectedFolder = personalContractFolderFilters
-            .find((button) => button.dataset.personalFolderFilter === selectedPersonalContractUser);
-        const selectedFolderName = selectedFolder?.querySelector('.contract-personal-folder-name')?.textContent?.trim();
-        contractDetailsDescription.textContent = selectedPersonalContractUser && selectedFolderName
-            ? `Reviewing ${selectedFolderName}'s copy and submission.`
-            : 'Review each recipient’s status and manage this contract.';
+        contractDetailsDescription.textContent = [filename, sentDate].filter(Boolean).join(' · ')
+            || 'Review recipient activity and contract options.';
+    }
+
+    contractDetailsPreview.hidden = !previewUrl;
+    contractDetailsPreviewUnavailable.hidden = Boolean(previewUrl);
+    contractDetailsPreviewLink.hidden = !previewUrl;
+    if (previewUrl) {
+        contractDetailsPreview.src = previewUrl;
+        contractDetailsPreview.title = `Preview of ${filename || title}`;
+        contractDetailsPreviewLink.href = previewUrl;
+    } else {
+        contractDetailsPreview.removeAttribute('src');
+        contractDetailsPreviewLink.removeAttribute('href');
     }
 
     moveIntoModal(recipientDetails, contractDetailsRecipientSlot);

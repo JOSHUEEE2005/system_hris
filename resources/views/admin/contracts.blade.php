@@ -463,24 +463,37 @@
 
         <div id="contract-details-modal" class="contract-modal" hidden>
             <button class="contract-modal-backdrop" type="button" data-close-contract-details aria-label="Close dialog"></button>
-            <section class="contract-modal-panel contract-details-panel" role="dialog" aria-modal="true" aria-labelledby="contract-details-title" aria-describedby="contract-details-description">
+            <section class="contract-modal-panel contract-details-preview-panel" role="dialog" aria-modal="true" aria-labelledby="contract-details-title" aria-describedby="contract-details-description">
                 <header class="contract-modal-header">
                     <div>
                         <span class="contract-modal-eyebrow">CONTRACT DETAILS</span>
                         <h2 id="contract-details-title">Contract</h2>
-                        <p id="contract-details-description">Review recipients and contract options.</p>
+                        <p id="contract-details-description">Review this contract and recipient activity.</p>
                     </div>
                     <button class="contract-modal-close" type="button" data-close-contract-details aria-label="Close">×</button>
                 </header>
-                <div class="contract-details-body">
-                    <section class="contract-details-section" aria-labelledby="contract-recipient-review-heading">
-                        <h3 id="contract-recipient-review-heading">Recipient activity and submissions</h3>
-                        <div id="contract-details-recipient-slot"></div>
+                <div class="contract-details-layout">
+                    <section class="contract-details-preview" aria-label="Contract preview">
+                        <div class="contract-details-preview-toolbar">
+                            <span>DOCUMENT PREVIEW</span>
+                            <a data-contract-details-preview-link href="#" target="_blank" rel="noopener" hidden>Open preview in new tab</a>
+                        </div>
+                        <iframe data-contract-details-preview title="Contract document preview" hidden></iframe>
+                        <div class="contract-details-preview-unavailable" data-contract-details-preview-unavailable hidden>
+                            <strong>FILE</strong>
+                            <p>This file type cannot be previewed here. Use the contract options to download it.</p>
+                        </div>
                     </section>
-                    <section class="contract-details-section" aria-labelledby="contract-options-heading">
-                        <h3 id="contract-options-heading">Contract options</h3>
-                        <div id="contract-details-actions-slot"></div>
-                    </section>
+                    <aside class="contract-details-actions">
+                        <section class="contract-details-section" aria-labelledby="contract-recipient-review-heading">
+                            <h3 id="contract-recipient-review-heading">Recipient activity and submissions</h3>
+                            <div id="contract-details-recipient-slot"></div>
+                        </section>
+                        <section class="contract-details-section" aria-labelledby="contract-options-heading">
+                            <h3 id="contract-options-heading">Contract options</h3>
+                            <div id="contract-details-actions-slot"></div>
+                        </section>
+                    </aside>
                 </div>
             </section>
         </div>
