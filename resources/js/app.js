@@ -106,7 +106,7 @@ const contractRecipientSearch = document.getElementById('contract-recipient-sear
 const contractRecipientOptions = [...document.querySelectorAll('[data-contract-recipient-option]')];
 const contractResponseModeInputs = [...document.querySelectorAll('input[name="response_mode"]')];
 const noContractRecipientsMatch = document.getElementById('contract-recipient-search-empty');
-const employeeContractButtons = [...document.querySelectorAll('[data-employee-contract-open]')];
+const employeeContractButtons = [...document.querySelectorAll('[data-employee-home-contract-open]')];
 const employeeContractDialogs = [...document.querySelectorAll('.employee-contract-dialog')];
 let employeeContractDialogTrigger = null;
 
@@ -152,6 +152,112 @@ if (autoOpenEmployeeContract instanceof HTMLElement) {
     const dialog = document.getElementById(`employee-contract-dialog-${autoOpenEmployeeContract.dataset.autoOpenEmployeeContract}`);
     const trigger = employeeContractButtons.find((button) => button.getAttribute('aria-controls') === dialog?.id);
     openEmployeeContractDialog(dialog, trigger || null);
+}
+
+const employeeContractDetailsDialog = document.getElementById('employee-contract-details-dialog');
+const employeeContractDetailsTitle = document.getElementById('employee-contract-details-title');
+const employeeContractDetailsMeta = document.querySelector('[data-employee-contract-modal-meta]');
+const employeeContractDetailsStatus = document.querySelector('[data-employee-contract-modal-status]');
+const employeeContractActionsSlot = document.querySelector('[data-employee-contract-actions-slot]');
+const employeeContractResponseSlot = document.querySelector('[data-employee-contract-response-slot]');
+const employeeContractPreview = document.querySelector('[data-employee-contract-preview]');
+const employeeContractNoPreview = document.querySelector('[data-employee-contract-no-preview]');
+const employeeContractPreviewLink = document.querySelector('[data-employee-contract-open-preview]');
+const employeeContractMovedNodes = [];
+let employeeContractDetailsTrigger = null;
+
+const moveEmployeeContractDetails = (card, selector, slot) => {
+    const element = card.querySelector(selector);
+    if (!(element instanceof HTMLElement) || !(slot instanceof HTMLElement) || !element.parentNode) return;
+
+    const placeholder = document.createComment('');
+    element.parentNode.insertBefore(placeholder, element);
+    slot.append(element);
+    employeeContractMovedNodes.push({ element, placeholder });
+};
+
+const closeEmployeeContractDetails = () => {
+    if (!(employeeContractDetailsDialog instanceof HTMLDialogElement) || !employeeContractDetailsDialog.open) return;
+
+    employeeContractDetailsDialog.close();
+};
+
+const openEmployeeContractDetails = (trigger) => {
+    if (
+        !(employeeContractDetailsDialog instanceof HTMLDialogElement)
+        || !(employeeContractActionsSlot instanceof HTMLElement)
+        || !(employeeContractResponseSlot instanceof HTMLElement)
+        || !(employeeContractPreview instanceof HTMLIFrameElement)
+        || !(employeeContractNoPreview instanceof HTMLElement)
+        || !(employeeContractPreviewLink instanceof HTMLAnchorElement)
+    ) return;
+
+    const card = trigger.closest('[data-employee-contract-card]');
+    if (!(card instanceof HTMLElement)) return;
+
+    employeeContractDetailsTrigger = trigger;
+    if (employeeContractDetailsTitle instanceof HTMLElement) {
+        employeeContractDetailsTitle.textContent = card.querySelector('.employee-contract-open-trigger > span')?.textContent?.trim() || 'Contract';
+    }
+    if (employeeContractDetailsMeta instanceof HTMLElement) {
+        const date = card.querySelector('.contract-card-meta span')?.textContent?.trim() || '';
+        const filename = card.querySelector('.contract-filename')?.textContent?.trim() || '';
+        employeeContractDetailsMeta.textContent = [filename, date].filter(Boolean).join(' · ');
+    }
+
+    if (employeeContractDetailsStatus instanceof HTMLElement) {
+        const status = card.querySelector('.contract-status-badge');
+        employeeContractDetailsStatus.replaceChildren();
+        if (status instanceof HTMLElement) employeeContractDetailsStatus.append(status.cloneNode(true));
+    }
+
+    const previewUrl = card.dataset.employeePreviewUrl || '';
+    employeeContractPreview.hidden = !previewUrl;
+    employeeContractNoPreview.hidden = Boolean(previewUrl);
+    employeeContractPreview.removeAttribute('src');
+    employeeContractPreviewLink.hidden = !previewUrl;
+    if (previewUrl) {
+        employeeContractPreview.src = previewUrl;
+        employeeContractPreviewLink.href = previewUrl;
+    } else {
+        employeeContractPreviewLink.removeAttribute('href');
+    }
+
+    moveEmployeeContractDetails(card, '[data-contract-card-actions]', employeeContractActionsSlot);
+    moveEmployeeContractDetails(card, '.contract-response-panel', employeeContractResponseSlot);
+    trigger.setAttribute('aria-expanded', 'true');
+    employeeContractDetailsDialog.showModal();
+};
+
+document.querySelectorAll('[data-employee-contract-open]').forEach((trigger) => {
+    trigger.setAttribute('aria-controls', 'employee-contract-details-dialog');
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.addEventListener('click', () => openEmployeeContractDetails(trigger));
+});
+
+employeeContractDetailsDialog?.querySelectorAll('[data-close-employee-contract-modal]').forEach((button) => {
+    button.addEventListener('click', closeEmployeeContractDetails);
+});
+employeeContractDetailsDialog?.addEventListener('click', (event) => {
+    if (event.target === employeeContractDetailsDialog) closeEmployeeContractDetails();
+});
+employeeContractDetailsDialog?.addEventListener('close', () => {
+    employeeContractPreview?.removeAttribute('src');
+    employeeContractMovedNodes.forEach(({ element, placeholder }) => {
+        placeholder.parentNode?.insertBefore(element, placeholder);
+        placeholder.remove();
+    });
+    employeeContractMovedNodes.length = 0;
+    employeeContractDetailsTrigger?.setAttribute('aria-expanded', 'false');
+    employeeContractDetailsTrigger?.focus();
+    employeeContractDetailsTrigger = null;
+});
+
+const autoOpenEmployeeContractDetails = document.querySelector('[data-auto-open-employee-contract-modal]');
+if (autoOpenEmployeeContractDetails instanceof HTMLElement) {
+    const contractCard = document.getElementById(`contract-${autoOpenEmployeeContractDetails.dataset.autoOpenEmployeeContractModal}`);
+    const trigger = contractCard?.querySelector('[data-employee-contract-open]');
+    if (trigger instanceof HTMLElement) openEmployeeContractDetails(trigger);
 }
 
 let contractEditorRange = null;

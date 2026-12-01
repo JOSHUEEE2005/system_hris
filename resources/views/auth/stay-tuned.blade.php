@@ -91,7 +91,7 @@
                     <button
                         class="employee-contract-row"
                         type="button"
-                        data-employee-contract-open
+                        data-employee-home-contract-open
                         aria-haspopup="dialog"
                         aria-controls="employee-contract-dialog-{{ $contract['id'] }}"
                         aria-expanded="false"

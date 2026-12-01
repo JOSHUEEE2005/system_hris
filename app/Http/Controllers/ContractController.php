@@ -779,6 +779,9 @@ class ContractController extends Controller
         if ((string) $request->input('employee_dashboard_contract_id') === (string) $contract->getKey()) {
             $response->with('open_employee_contract', $contract->getKey());
         }
+        if ((string) $request->input('employee_contract_modal_id') === (string) $contract->getKey()) {
+            $response->with('open_employee_contract_modal', $contract->getKey());
+        }
 
         return $response;
     }

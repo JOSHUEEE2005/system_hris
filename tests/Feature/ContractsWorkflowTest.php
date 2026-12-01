@@ -904,14 +904,19 @@ class ContractsWorkflowTest extends TestCase
             ->assertSee('Waiting for HR')
             ->assertSee('Revision requested')
             ->assertSee('Please update the start date.')
-            ->assertSee('data-employee-contract-open', false)
+            ->assertSee('data-employee-home-contract-open', false)
             ->assertSee('aria-controls="employee-contract-dialog-'.$finalPolicy->id.'"', false)
             ->assertSee('data-contract-preview', false)
             ->assertSee('action="'.route('admin.contracts.response.submit', $revisionContract).'"', false);
 
         $this->actingAs($intern)->get(route('admin.contracts'))
             ->assertOk()
-            ->assertSee('id="contract-'.$finalPolicy->id.'"', false);
+            ->assertSee('id="contract-'.$finalPolicy->id.'"', false)
+            ->assertSee('data-employee-contract-open', false)
+            ->assertSee('employee-contract-details-dialog', false)
+            ->assertSee('data-employee-contract-preview', false)
+            ->assertSee('data-employee-contract-actions-slot', false)
+            ->assertSee('name="employee_contract_modal_id"', false);
 
         $this->withHeader('referer', route('stay-tuned'))->actingAs($intern)
             ->post(route('admin.contracts.response.submit', $revisionContract), [
@@ -919,13 +924,22 @@ class ContractsWorkflowTest extends TestCase
                 'file' => UploadedFile::fake()->create('revised-agreement.pdf', 12, 'application/pdf'),
             ])
             ->assertRedirect(route('stay-tuned'))
-            ->assertSessionHas('status', 'Your completed contract was sent to HR for review.')
-            ->assertSessionHas('open_employee_contract', $revisionContract->id);
+            ->assertSessionHasAll([
+                'status' => 'Your completed contract was sent to HR for review.',
+                'open_employee_contract' => $revisionContract->id,
+            ]);
         $this->assertDatabaseHas('contract_recipients', [
             'contract_id' => $revisionContract->id,
             'user_id' => $intern->id,
             'status' => 'Submitted',
         ]);
+        $this->withHeader('referer', route('admin.contracts'))->actingAs($intern)
+            ->post(route('admin.contracts.response.submit', $revisionContract), [
+                'employee_contract_modal_id' => $revisionContract->id,
+                'file' => UploadedFile::fake()->create('revised-agreement-final.pdf', 13, 'application/pdf'),
+            ])
+            ->assertRedirect(route('admin.contracts'))
+            ->assertSessionHas('open_employee_contract_modal', $revisionContract->id);
     }
 
     public function test_hr_can_create_and_send_a_sanitized_personalized_template_as_pdf_or_word(): void

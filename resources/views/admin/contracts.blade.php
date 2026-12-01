@@ -111,6 +111,10 @@
                         class="contract-card"
                         id="contract-{{ $contract->id }}"
                         data-contract-card
+                        @if (! $canManageContracts)
+                            data-employee-contract-card
+                            data-employee-preview-url="{{ $isPreviewable ? route('admin.contracts.preview', [$contract, 'track_open' => 1]) : '' }}"
+                        @endif
                         data-contract-index="{{ $loop->index }}"
                         data-folder-id="{{ $contract->folder_id ?? '' }}"
                         data-contract-created-by="{{ $contract->created_by ?? '' }}"
@@ -137,7 +141,14 @@
                         <div class="contract-card-body">
                             <div class="contract-title-row">
                                 <div>
-                                    <h3>{{ $contract->title }}</h3>
+                                    @if ($canManageContracts)
+                                        <h3>{{ $contract->title }}</h3>
+                                    @else
+                                        <button class="employee-contract-open-trigger" type="button" data-employee-contract-open aria-haspopup="dialog">
+                                            <span>{{ $contract->title }}</span>
+                                            <small>View details and actions</small>
+                                        </button>
+                                    @endif
                                     <p class="contract-filename" title="{{ $displayFilename }}">{{ $displayFilename }}</p>
                                 </div>
                                 @if ($canManageContracts)
@@ -288,6 +299,7 @@
                                     @if ($recipient->status !== 'Approved')
                                         <form class="contract-response-form" method="POST" action="{{ route('admin.contracts.response.submit', $contract) }}" enctype="multipart/form-data">
                                             @csrf
+                                            <input type="hidden" name="employee_contract_modal_id" value="{{ $contract->id }}">
                                             <label for="response-file-{{ $contract->id }}">{{ in_array($recipient->status, ['Submitted', 'Changes Requested'], true) ? 'Replace completed file' : 'Upload completed file' }}</label>
                                             <input id="response-file-{{ $contract->id }}" type="file" name="file" accept=".pdf,.doc,.docx,.odt" required>
                                             <small>PDF or Word is recommended. Maximum file size: 35 MB.</small>
@@ -375,6 +387,41 @@
             @endif
         </div>
     </main>
+
+    @unless ($canManageContracts)
+        @if (session('open_employee_contract_modal') || old('employee_contract_modal_id'))
+            <span data-auto-open-employee-contract-modal="{{ session('open_employee_contract_modal') ?? old('employee_contract_modal_id') }}" hidden></span>
+        @endif
+
+        <dialog class="employee-contract-details-dialog" id="employee-contract-details-dialog" aria-labelledby="employee-contract-details-title">
+            <header class="contract-modal-header">
+                <div>
+                    <span class="contract-modal-eyebrow">CONTRACT DETAILS</span>
+                    <h2 id="employee-contract-details-title">Contract</h2>
+                    <p data-employee-contract-modal-meta></p>
+                </div>
+                <button class="contract-modal-close" type="button" data-close-employee-contract-modal aria-label="Close dialog">×</button>
+            </header>
+            <div class="employee-contract-details-layout">
+                <section class="employee-contract-details-preview" aria-label="Contract preview">
+                    <div class="employee-contract-preview-toolbar">
+                        <span>DOCUMENT PREVIEW</span>
+                        <a data-employee-contract-open-preview href="#" target="_blank" rel="noopener" hidden>Open preview in new tab</a>
+                    </div>
+                    <iframe data-employee-contract-preview title="Contract document preview" hidden></iframe>
+                    <div class="employee-contract-preview-unavailable" data-employee-contract-no-preview hidden>
+                        <strong>FILE</strong>
+                        <p>This file type cannot be previewed here. Use the download option to view it.</p>
+                    </div>
+                </section>
+                <aside class="employee-contract-details-actions">
+                    <div class="employee-contract-details-status" data-employee-contract-modal-status></div>
+                    <div data-employee-contract-actions-slot></div>
+                    <div data-employee-contract-response-slot></div>
+                </aside>
+            </div>
+        </dialog>
+    @endunless
 
     @if ($canManageContracts)
         <div id="personal-contracts-modal" class="contract-modal" hidden>
