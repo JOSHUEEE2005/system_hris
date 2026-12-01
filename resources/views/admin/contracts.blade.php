@@ -129,6 +129,9 @@
                         data-contract-response-mode="{{ $contract->response_mode }}"
                         data-recipient-user-ids="{{ $contract->recipients->pluck('user_id')->implode(',') }}"
                         data-search="{{ strtolower($contract->title.' '.$contract->original_filename.' '.($departmentName ?? '')) }}"
+                        @if ($canManageContracts)
+                            data-contract-delete-url="{{ route('admin.contracts.destroy', $contract) }}"
+                        @endif
                     >
                         <div class="contract-preview">
                             @if ($canManageContracts && $isPreviewable && $isImage)
@@ -184,7 +187,12 @@
                                 <button class="contract-manage-open" type="button" data-contract-details-open>Open contract</button>
                                 <div class="contract-recipient-status-list" data-contract-recipient-status-list>
                                     @foreach ($contract->recipients as $contractRecipient)
-                                        <div class="contract-recipient-status" data-recipient-status-user="{{ $contractRecipient->user_id }}" hidden>
+                                        <div
+                                            class="contract-recipient-status"
+                                            data-recipient-status-user="{{ $contractRecipient->user_id }}"
+                                            data-recipient-removal-url="{{ route('admin.contracts.recipients.destroy', [$contract, $contractRecipient]) }}"
+                                            hidden
+                                        >
                                             <strong>{{ $contractRecipient->user?->name ?? 'Former user' }}</strong>
                                             <span class="{{ match (true) {
                                                 $contractRecipient->status === 'Approved' => 'opened',

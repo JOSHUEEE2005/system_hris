@@ -460,6 +460,33 @@ const closePersonalContracts = (restoreFocus = true) => {
     personalContractsTrigger = null;
 };
 
+const createRecipientContractAction = (url, label, className, confirmationMessage) => {
+    const token = contractDeleteForm?.querySelector('input[name="_token"]');
+    if (!url || !(token instanceof HTMLInputElement)) return null;
+
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = url;
+    const csrfInput = document.createElement('input');
+    csrfInput.type = 'hidden';
+    csrfInput.name = '_token';
+    csrfInput.value = token.value;
+    const methodInput = document.createElement('input');
+    methodInput.type = 'hidden';
+    methodInput.name = '_method';
+    methodInput.value = 'DELETE';
+    const button = document.createElement('button');
+    button.type = 'submit';
+    button.className = className;
+    button.textContent = label;
+    form.append(csrfInput, methodInput, button);
+    form.addEventListener('submit', (event) => {
+        if (!window.confirm(confirmationMessage)) event.preventDefault();
+    });
+
+    return form;
+};
+
 const openPersonalContracts = (trigger) => {
     if (
         !(personalContractsModal instanceof HTMLElement)
@@ -555,7 +582,30 @@ const openPersonalContracts = (trigger) => {
             }
         });
 
-        row.append(header, mode, status, openDetails);
+        const actions = document.createElement('div');
+        actions.className = 'contract-recipient-contract-actions';
+        const removeAccessForm = createRecipientContractAction(
+            recipientStatus.dataset.recipientRemovalUrl,
+            'Remove access',
+            'contract-action-secondary',
+            `Remove ${name}'s access to "${title}"? They will no longer be able to view or download it.`,
+        );
+        if (removeAccessForm) actions.append(removeAccessForm);
+
+        const deleteContractForm = createRecipientContractAction(
+            card.dataset.contractDeleteUrl,
+            'Delete for everyone',
+            'contract-delete-button',
+            `Permanently delete "${title}" for all recipients? The contract and its stored files will be removed.`,
+        );
+        if (deleteContractForm) actions.append(deleteContractForm);
+
+        const deleteWarning = document.createElement('small');
+        deleteWarning.className = 'contract-recipient-contract-delete-warning';
+        deleteWarning.textContent = 'Deleting removes this contract for every recipient.';
+        actions.append(deleteWarning);
+
+        row.append(header, mode, status, openDetails, actions);
         personalContractsList.append(row);
     });
 

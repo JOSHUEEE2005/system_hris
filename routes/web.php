@@ -96,6 +96,7 @@ Route::middleware(['auth', 'active'])->prefix('admin')->name('admin.')->group(fu
         Route::get('/contracts/{contract}/recipients/{recipient}/response', [ContractController::class, 'downloadResponse'])->name('contracts.response.download');
         Route::post('/contracts/{contract}/recipients/{recipient}/approve', [ContractController::class, 'approveResponse'])->name('contracts.response.approve');
         Route::post('/contracts/{contract}/recipients/{recipient}/request-changes', [ContractController::class, 'requestResponseChanges'])->name('contracts.response.changes');
+        Route::delete('/contracts/{contract}/recipients/{recipient}', [ContractController::class, 'removeRecipient'])->name('contracts.recipients.destroy');
         Route::post('/contracts/{contract}/convert-editor', [ContractController::class, 'convertToEditor'])->name('contracts.convert-editor');
         Route::put('/contracts/{contract}', [ContractController::class, 'update'])->name('contracts.update');
         Route::delete('/contracts/{contract}', [ContractController::class, 'destroy'])->name('contracts.destroy');

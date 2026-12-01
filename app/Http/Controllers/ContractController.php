@@ -580,6 +580,49 @@ class ContractController extends Controller
         return back()->with('status', 'Contract deleted successfully.');
     }
 
+    public function removeRecipient(Request $request, Contract $contract, ContractRecipient $recipient): RedirectResponse
+    {
+        abort_unless((int) $recipient->contract_id === (int) $contract->id, 404);
+
+        $returnedStoragePath = null;
+        $recipientName = 'Former user';
+        DB::transaction(function () use ($request, $contract, $recipient, &$returnedStoragePath, &$recipientName): void {
+            $lockedContract = Contract::query()
+                ->whereKey($contract->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+            $lockedRecipient = $lockedContract->recipients()
+                ->with('user')
+                ->whereKey($recipient->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $returnedStoragePath = $lockedRecipient->returned_storage_path;
+            $recipientName = $lockedRecipient->user?->name ?? 'Former user';
+            $this->audit($request, 'contract.recipient_access_removed', $lockedContract->id, [
+                'title' => $lockedContract->title,
+                'user_id' => $lockedRecipient->user_id,
+                'user_name' => $recipientName,
+                'status' => $lockedRecipient->status,
+                'received_at' => $lockedRecipient->received_at?->toISOString(),
+                'opened_at' => $lockedRecipient->opened_at?->toISOString(),
+            ]);
+            $lockedRecipient->delete();
+        });
+
+        if ($returnedStoragePath && ! Storage::disk('local')->delete($returnedStoragePath)) {
+            Log::error('Recipient access was removed but their submitted contract file could not be deleted.', [
+                'storage_path' => $returnedStoragePath,
+                'contract_id' => $contract->id,
+                'recipient_id' => $recipient->id,
+            ]);
+
+            return back()->with('warning', 'Access was removed, but the submitted file could not be deleted. Contact an administrator.');
+        }
+
+        return back()->with('status', 'Contract access removed for '.$recipientName.'.');
+    }
+
     public function preview(Request $request, Contract $contract, ContractDocumentService $documents): BinaryFileResponse|Response
     {
         $this->authorizeAccess($request, $contract);

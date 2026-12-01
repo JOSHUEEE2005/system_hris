@@ -102,7 +102,71 @@ class ContractsWorkflowTest extends TestCase
             ->assertSee('data-contract-response-mode="requires_return"', false)
             ->assertSee('personal-contracts-modal', false)
             ->assertSee('data-personal-contracts-open aria-haspopup="dialog"', false)
+            ->assertSee('data-contract-delete-url="'.route('admin.contracts.destroy', $contract).'"', false)
+            ->assertSee('data-recipient-removal-url="'.route('admin.contracts.recipients.destroy', [$contract, $contract->recipients->first()]).'"', false)
             ->assertSee('1 employee action');
+    }
+
+    public function test_hr_can_remove_contract_access_for_one_recipient_without_affecting_others(): void
+    {
+        $hr = $this->createUser('HR Manager', 'hr@example.com', 'super-admin');
+        $recipient = $this->createUser('Jamie Rivera', 'jamie@example.com', 'employee');
+        $otherRecipient = $this->createUser('Taylor Park', 'taylor@example.com', 'employee');
+        $contract = Contract::create([
+            'title' => 'Employment agreement',
+            'original_filename' => 'employment-agreement.pdf',
+            'storage_path' => 'contracts/employment-agreement.pdf',
+            'mime_type' => 'application/pdf',
+            'file_size' => 1024,
+            'recipient_type' => 'individual',
+            'created_by' => $hr->id,
+            'sent_at' => now(),
+            'response_mode' => 'requires_return',
+        ]);
+        $recipientAssignment = $contract->recipients()->create([
+            'user_id' => $recipient->id,
+            'status' => 'Submitted',
+            'returned_storage_path' => 'contracts/responses/jamie.pdf',
+        ]);
+        $otherAssignment = $contract->recipients()->create(['user_id' => $otherRecipient->id]);
+        Storage::disk('local')->put('contracts/responses/jamie.pdf', 'submitted file');
+
+        $otherContract = Contract::create([
+            'title' => 'Other agreement',
+            'original_filename' => 'other-agreement.pdf',
+            'storage_path' => 'contracts/other-agreement.pdf',
+            'mime_type' => 'application/pdf',
+            'file_size' => 1024,
+            'recipient_type' => 'individual',
+            'created_by' => $hr->id,
+            'sent_at' => now(),
+            'response_mode' => 'as_is',
+        ]);
+        $otherContractAssignment = $otherContract->recipients()->create(['user_id' => $otherRecipient->id]);
+
+        $this->actingAs($recipient)
+            ->delete(route('admin.contracts.recipients.destroy', [$contract, $recipientAssignment]))
+            ->assertForbidden();
+
+        $this->actingAs($hr)
+            ->delete(route('admin.contracts.recipients.destroy', [$contract, $otherContractAssignment]))
+            ->assertNotFound();
+
+        $this->actingAs($hr)
+            ->delete(route('admin.contracts.recipients.destroy', [$contract, $recipientAssignment]))
+            ->assertRedirect()
+            ->assertSessionHas('status', 'Contract access removed for Jamie Rivera.');
+
+        $this->assertDatabaseHas('contracts', ['id' => $contract->id]);
+        $this->assertDatabaseMissing('contract_recipients', ['id' => $recipientAssignment->id]);
+        $this->assertDatabaseHas('contract_recipients', ['id' => $otherAssignment->id]);
+        $this->assertDatabaseHas('contract_recipients', ['id' => $otherContractAssignment->id]);
+        Storage::disk('local')->assertMissing('contracts/responses/jamie.pdf');
+        $this->assertDatabaseHas('audit_logs', [
+            'event_key' => 'contract.recipient_access_removed',
+            'entity_type' => 'contract',
+            'entity_id' => (string) $contract->id,
+        ]);
     }
 
     public function test_returned_contract_can_be_revised_and_approved_for_one_recipient_only(): void

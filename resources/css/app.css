@@ -764,6 +764,11 @@ html[data-theme="dark"] .trend-point { fill: #152838; stroke: #91c6d4; }
 .contract-recipient-contract-status.hr-review::before { background: #ea580c; }
 .contract-recipient-contract-status.neutral { color: #64748b; }
 .contract-recipient-contract-row .contract-action-secondary { justify-self: start; }
+.contract-recipient-contract-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; border-top: 1px solid #e8eef3; padding-top: 8px; }
+.contract-recipient-contract-actions form { margin: 0; }
+.contract-recipient-contract-actions .contract-action-secondary { width: auto; }
+.contract-recipient-contract-actions .contract-delete-button { min-height: 31px; margin: 0; padding: 7px 10px; font-size: 10px; }
+.contract-recipient-contract-delete-warning { flex-basis: 100%; color: #8a5b55; font-size: 9px; }
 .contract-recipient-contract-empty { margin: 0; padding: 12px 4px; color: #71889a; font-size: 12px; }
 .contract-details-body { max-height: min(70vh, 680px); overflow-y: auto; padding: 20px; }
 .contract-details-section + .contract-details-section { margin-top: 22px; border-top: 1px solid #e8eef3; padding-top: 18px; }
