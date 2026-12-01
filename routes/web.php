@@ -4,6 +4,7 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuditHistoryController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ContractController;
+use App\Http\Controllers\EmployeeCalendarController;
 use App\Http\Controllers\EmployeeDashboardController;
 use App\Http\Controllers\RegistrationController;
 use Illuminate\Support\Facades\Route;
@@ -22,6 +23,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         return view('applicant.portal');
     })->name('applicant.portal');
     Route::get('/stay-tuned', EmployeeDashboardController::class)->name('stay-tuned');
+    Route::get('/my-calendar', [EmployeeCalendarController::class, 'index'])->name('employee.calendar');
 });
 
 Route::prefix('register')->name('register.')->group(function () {

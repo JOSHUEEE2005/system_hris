@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Department;
+use App\Models\Contract;
 use App\Models\Employee;
 use App\Models\Intern;
 use App\Models\OnboardingRequest;
@@ -233,6 +234,142 @@ class RegistrationWorkflowTest extends TestCase
         ]);
         $employeeUser->roles()->attach(Role::where('slug', 'employee')->firstOrFail());
         $this->actingAs($employeeUser)->get(route('admin.calendar'))->assertForbidden();
+    }
+
+    public function test_employee_calendar_only_shows_dates_from_the_signed_in_users_contract_profile(): void
+    {
+        $hr = User::create([
+            'name' => 'Calendar HR',
+            'email' => 'calendar-hr@example.com',
+            'password_hash' => Hash::make('StrongPass123!'),
+            'email_verified_at' => now(),
+            'status' => 'Active',
+        ]);
+        $employeeProfile = Employee::create([
+            'employee_no' => 'MY-CAL-001',
+            'first_name' => 'My',
+            'last_name' => 'Calendar',
+            'employment_type' => 'Employment',
+            'hire_date' => '2026-11-05',
+            'last_date' => '2026-11-29',
+        ]);
+        $employee = User::create([
+            'name' => 'My Calendar',
+            'email' => 'my-calendar@example.com',
+            'password_hash' => Hash::make('StrongPass123!'),
+            'email_verified_at' => now(),
+            'employee_id' => $employeeProfile->id,
+            'status' => 'Active',
+        ]);
+        $employee->roles()->attach(Role::where('slug', 'employee')->firstOrFail());
+
+        $otherProfile = Employee::create([
+            'employee_no' => 'OTHER-CAL-001',
+            'first_name' => 'Other',
+            'last_name' => 'Employee',
+            'employment_type' => 'Employment',
+            'hire_date' => '2026-11-12',
+            'last_date' => '2026-11-30',
+        ]);
+        $otherEmployee = User::create([
+            'name' => 'Other Employee',
+            'email' => 'other-calendar@example.com',
+            'password_hash' => Hash::make('StrongPass123!'),
+            'email_verified_at' => now(),
+            'employee_id' => $otherProfile->id,
+            'status' => 'Active',
+        ]);
+        $otherEmployee->roles()->attach(Role::where('slug', 'employee')->firstOrFail());
+
+        foreach ([[$employee, 'My employment contract'], [$otherEmployee, 'Other employment contract']] as [$recipient, $title]) {
+            $contract = Contract::create([
+                'title' => $title,
+                'original_filename' => $title.'.pdf',
+                'storage_path' => 'contracts/'.str()->slug($title).'.pdf',
+                'mime_type' => 'application/pdf',
+                'file_size' => 1024,
+                'recipient_type' => 'individual',
+                'created_by' => $hr->id,
+                'sent_at' => now(),
+                'response_mode' => 'as_is',
+            ]);
+            $contract->recipients()->create(['user_id' => $recipient->id]);
+        }
+
+        $this->actingAs($employee)
+            ->get(route('employee.calendar', ['year' => 2026, 'month' => 11]))
+            ->assertOk()
+            ->assertSee('November 2026')
+            ->assertSee('Employment start')
+            ->assertSee('End of employment')
+            ->assertSee('Nov 5, 2026')
+            ->assertSee('Nov 29, 2026')
+            ->assertDontSee('Nov 12, 2026')
+            ->assertDontSee('Nov 30, 2026')
+            ->assertSee(route('admin.contracts'), false);
+
+        $intern = User::create([
+            'name' => 'Calendar Intern',
+            'email' => 'calendar-intern@example.com',
+            'password_hash' => Hash::make('StrongPass123!'),
+            'email_verified_at' => now(),
+            'status' => 'Active',
+        ]);
+        $intern->roles()->attach(Role::where('slug', 'employee')->firstOrFail());
+        Intern::create([
+            'intern_no' => 'MY-CAL-INT-001',
+            'intern_name' => 'Calendar Intern',
+            'internship_start_date' => '2026-11-18',
+            'internship_end_date' => '2026-11-27',
+            'user_id' => $intern->id,
+        ]);
+        $internContract = Contract::create([
+            'title' => 'My internship contract',
+            'original_filename' => 'My internship contract.pdf',
+            'storage_path' => 'contracts/my-internship-contract.pdf',
+            'mime_type' => 'application/pdf',
+            'file_size' => 1024,
+            'recipient_type' => 'individual',
+            'created_by' => $hr->id,
+            'sent_at' => now(),
+            'response_mode' => 'as_is',
+        ]);
+        $internContract->recipients()->create(['user_id' => $intern->id]);
+
+        $this->actingAs($intern)
+            ->get(route('employee.calendar', ['year' => 2026, 'month' => 11]))
+            ->assertOk()
+            ->assertSee('Internship start')
+            ->assertSee('Internship end')
+            ->assertSee('Nov 18, 2026')
+            ->assertSee('Nov 27, 2026')
+            ->assertDontSee('Nov 5, 2026')
+            ->assertDontSee('Nov 29, 2026');
+
+        $unassignedProfile = Employee::create([
+            'employee_no' => 'NO-CONTRACT-CAL-001',
+            'first_name' => 'Unassigned',
+            'last_name' => 'Employee',
+            'employment_type' => 'Employment',
+            'hire_date' => '2026-11-02',
+        ]);
+        $unassignedEmployee = User::create([
+            'name' => 'Unassigned Employee',
+            'email' => 'unassigned-calendar@example.com',
+            'password_hash' => Hash::make('StrongPass123!'),
+            'email_verified_at' => now(),
+            'employee_id' => $unassignedProfile->id,
+            'status' => 'Active',
+        ]);
+        $unassignedEmployee->roles()->attach(Role::where('slug', 'employee')->firstOrFail());
+
+        $this->actingAs($unassignedEmployee)
+            ->get(route('employee.calendar', ['year' => 2026, 'month' => 11]))
+            ->assertOk()
+            ->assertSee('Your dates will appear here after HR assigns you a contract.')
+            ->assertDontSee('Nov 2, 2026');
+
+        $this->actingAs($hr)->get(route('employee.calendar'))->assertForbidden();
     }
 
     public function test_super_admin_can_create_a_linked_employee_profile_with_hr_fields(): void
