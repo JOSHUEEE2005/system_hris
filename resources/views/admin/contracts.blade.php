@@ -364,18 +364,26 @@
                                         @php
                                             $totalContracts = $folder->user?->contract_recipients_count ?? 0;
                                             $openedContracts = $folder->user?->opened_contract_recipients_count ?? 0;
-                                            $progress = $totalContracts > 0 ? (int) round($openedContracts / $totalContracts * 100) : 0;
                                             $completedContracts = $folder->user?->completed_contract_recipients_count ?? 0;
                                             $employeeActionContracts = $folder->user?->employee_action_contract_recipients_count ?? 0;
                                             $hrReviewContracts = $folder->user?->hr_review_contract_recipients_count ?? 0;
-                                            $progressColor = $hrReviewContracts > 0
-                                                ? '#ea580c'
-                                                : ($employeeActionContracts > 0 ? '#eab308' : ($completedContracts > 0 ? '#16a34a' : '#94a3b8'));
+                                            $completedProgress = $totalContracts > 0 ? $completedContracts / $totalContracts * 100 : 0;
+                                            $employeeActionProgress = $totalContracts > 0 ? $employeeActionContracts / $totalContracts * 100 : 0;
+                                            $hrReviewProgress = $totalContracts > 0 ? $hrReviewContracts / $totalContracts * 100 : 0;
+                                            $progress = (int) round($completedProgress);
                                         @endphp
                                         <button class="contract-personal-folder-item" type="button" data-personal-folder-filter="{{ $folder->user_id }}" data-personal-contracts-open aria-haspopup="dialog" aria-controls="personal-contracts-modal">
                                             <span class="contract-personal-folder-name">{{ $folder->user?->name ?? $folder->name }}</span>
                                             <small>{{ $totalContracts }} {{ $totalContracts === 1 ? 'contract' : 'contracts' }}</small>
-                                            <span class="contract-personal-folder-progress" role="progressbar" aria-label="Contracts opened by {{ $folder->user?->name ?? $folder->name }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $progress }}" style="--progress: {{ $progress }}%; --progress-color: {{ $progressColor }}">
+                                            <span
+                                                @class(['contract-personal-folder-progress', 'is-empty' => $totalContracts === 0])
+                                                role="progressbar"
+                                                aria-label="Completed contracts for {{ $folder->user?->name ?? $folder->name }}"
+                                                aria-valuemin="0"
+                                                aria-valuemax="100"
+                                                aria-valuenow="{{ $progress }}"
+                                                style="--completed-progress: {{ number_format($completedProgress, 2, '.', '') }}%; --employee-action-progress: {{ number_format($employeeActionProgress, 2, '.', '') }}%; --hr-review-progress: {{ number_format($hrReviewProgress, 2, '.', '') }}%"
+                                            >
                                                 <span>{{ $progress }}%</span>
                                             </span>
                                             <small>{{ $openedContracts }} opened</small>

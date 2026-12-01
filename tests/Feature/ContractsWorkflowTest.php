@@ -107,6 +107,48 @@ class ContractsWorkflowTest extends TestCase
             ->assertSee('1 employee action');
     }
 
+    public function test_personal_contract_progress_counts_completed_contracts_and_shows_all_status_colors(): void
+    {
+        $hr = $this->createUser('HR Manager', 'hr@example.com', 'super-admin');
+        $recipient = $this->createUser('Jamie Rivera', 'jamie@example.com', 'employee');
+        $addContract = function (string $title, string $responseMode, string $status, bool $opened) use ($hr, $recipient): void {
+            $contract = Contract::create([
+                'title' => $title,
+                'original_filename' => $title.'.pdf',
+                'storage_path' => 'contracts/'.str()->slug($title).'.pdf',
+                'mime_type' => 'application/pdf',
+                'file_size' => 1024,
+                'recipient_type' => 'individual',
+                'created_by' => $hr->id,
+                'sent_at' => now(),
+                'response_mode' => $responseMode,
+            ]);
+            $contract->recipients()->create([
+                'user_id' => $recipient->id,
+                'status' => $status,
+                'opened_at' => $opened ? now() : null,
+            ]);
+        };
+
+        foreach (range(1, 3) as $number) {
+            $addContract('Completed final copy '.$number, 'as_is', 'Opened', true);
+        }
+        $addContract('Final copy waiting to be opened', 'as_is', 'Pending', false);
+        $addContract('Submitted for review', 'requires_return', 'Submitted', true);
+
+        $this->actingAs($hr)->get(route('admin.contracts'))
+            ->assertOk()
+            ->assertSee('aria-valuenow="60"', false)
+            ->assertSee('--completed-progress: 60.00%', false)
+            ->assertSee('--employee-action-progress: 20.00%', false)
+            ->assertSee('--hr-review-progress: 20.00%', false)
+            ->assertSee('60%', false)
+            ->assertSee('4 opened')
+            ->assertSee('3 complete')
+            ->assertSee('1 employee action')
+            ->assertSee('1 HR / revision');
+    }
+
     public function test_hr_can_remove_contract_access_for_one_recipient_without_affecting_others(): void
     {
         $hr = $this->createUser('HR Manager', 'hr@example.com', 'super-admin');

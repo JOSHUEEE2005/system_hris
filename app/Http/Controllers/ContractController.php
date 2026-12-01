@@ -77,8 +77,15 @@ class ContractController extends Controller
                                         });
                                 }),
                             'contractRecipients as employee_action_contract_recipients_count' => fn (Builder $recipients) => $recipients
-                                ->whereIn('status', ['Pending', 'Opened'])
-                                ->whereHas('contract', fn (Builder $contracts) => $contracts->where('response_mode', 'requires_return')),
+                                ->where(function (Builder $query): void {
+                                    $query->where(function (Builder $query): void {
+                                        $query->whereIn('status', ['Pending', 'Opened'])
+                                            ->whereHas('contract', fn (Builder $contracts) => $contracts->where('response_mode', 'requires_return'));
+                                    })->orWhere(function (Builder $query): void {
+                                        $query->whereNull('opened_at')
+                                            ->whereHas('contract', fn (Builder $contracts) => $contracts->where('response_mode', 'as_is'));
+                                    });
+                                }),
                             'contractRecipients as hr_review_contract_recipients_count' => fn (Builder $recipients) => $recipients
                                 ->whereIn('status', ['Submitted', 'Changes Requested'])
                                 ->whereHas('contract', fn (Builder $contracts) => $contracts->where('response_mode', 'requires_return')),
