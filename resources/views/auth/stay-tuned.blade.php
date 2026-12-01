@@ -74,146 +74,169 @@
         </aside>
     </section>
 
-    <section class="sa-card employee-contracts-card" aria-labelledby="employee-contracts-title">
-        <header class="employee-contracts-header">
-            <div>
-                <p class="employee-dashboard-eyebrow">DOCUMENTS</p>
-                <h2 id="employee-contracts-title">Recent contracts</h2>
-            </div>
-            @if ($totalContracts > 0)
-                <span>{{ $totalContracts }} {{ $totalContracts === 1 ? 'assigned contract' : 'assigned contracts' }}</span>
-            @endif
-        </header>
+    <div class="employee-dashboard-lower">
+        <section class="sa-card employee-contracts-card" aria-labelledby="employee-contracts-title">
+            <header class="employee-contracts-header">
+                <div>
+                    <p class="employee-dashboard-eyebrow">DOCUMENTS</p>
+                    <h2 id="employee-contracts-title">Recent contracts</h2>
+                </div>
+                @if ($totalContracts > 0)
+                    <span>{{ $totalContracts }} {{ $totalContracts === 1 ? 'assigned contract' : 'assigned contracts' }}</span>
+                @endif
+            </header>
 
-        @if ($recentContracts->isNotEmpty())
-            <div class="employee-contract-list">
-                @foreach ($recentContracts as $contract)
-                    <button
-                        class="employee-contract-row"
-                        type="button"
-                        data-employee-home-contract-open
-                        aria-haspopup="dialog"
-                        aria-controls="employee-contract-dialog-{{ $contract['id'] }}"
-                        aria-expanded="false"
-                        aria-label="Open contract: {{ $contract['title'] }}"
-                    >
-                        <div class="employee-contract-copy">
-                            <div class="employee-contract-title-row">
-                                <h3>{{ $contract['title'] }}</h3>
-                                <span class="employee-contract-status {{ $contract['status_class'] }}">{{ $contract['status'] }}</span>
-                            </div>
-                            <p>{{ $contract['instructions'] }}@if ($contract['date']) <span>{{ $contract['date'] }}</span>@endif</p>
-                            @if ($contract['feedback'])
-                                <p class="employee-contract-feedback"><strong>HR feedback:</strong> {{ $contract['feedback'] }}</p>
-                            @endif
-                            <span class="employee-contract-open-hint">Open contract <span aria-hidden="true">&rarr;</span></span>
-                        </div>
-                    </button>
-                @endforeach
-            </div>
-
-            @foreach ($recentContracts as $contract)
-                <dialog
-                    class="employee-contract-dialog"
-                    id="employee-contract-dialog-{{ $contract['id'] }}"
-                    aria-labelledby="employee-contract-dialog-title-{{ $contract['id'] }}"
-                >
-                    <header class="contract-modal-header">
-                        <div>
-                            <span class="contract-modal-eyebrow">CONTRACT DETAILS</span>
-                            <h2 id="employee-contract-dialog-title-{{ $contract['id'] }}">{{ $contract['title'] }}</h2>
-                            <p>{{ $contract['instructions'] }}@if ($contract['date']) | {{ $contract['date'] }}@endif</p>
-                        </div>
-                        <button class="contract-modal-close" type="button" data-close-employee-contract aria-label="Close dialog">×</button>
-                    </header>
-
-                    <div class="employee-contract-modal-layout">
-                        <section class="employee-contract-preview-pane" aria-label="Contract preview">
-                            <div class="employee-contract-preview-toolbar">
-                                <span>DOCUMENT PREVIEW</span>
-                                @if ($contract['is_previewable'])
-                                    <a href="{{ route('admin.contracts.preview', [$contract['id'], 'track_open' => 1]) }}" target="_blank" rel="noopener">Open in new tab</a>
-                                @endif
-                            </div>
-                            @if ($contract['is_previewable'])
-                                <iframe
-                                    data-contract-preview
-                                    data-src="{{ route('admin.contracts.preview', [$contract['id'], 'track_open' => 1]) }}"
-                                    title="Preview of {{ $contract['title'] }}"
-                                    loading="lazy"
-                                ></iframe>
-                            @else
-                                <div class="employee-contract-preview-unavailable">
-                                    <strong>{{ strtoupper(pathinfo($contract['filename'], PATHINFO_EXTENSION) ?: 'FILE') }}</strong>
-                                    <p>A preview is not available for this file type. Download the file to view it.</p>
+            @if ($recentContracts->isNotEmpty())
+                <div class="employee-contract-list">
+                    @foreach ($recentContracts as $contract)
+                        <button
+                            class="employee-contract-row"
+                            type="button"
+                            data-employee-home-contract-open
+                            aria-haspopup="dialog"
+                            aria-controls="employee-contract-dialog-{{ $contract['id'] }}"
+                            aria-expanded="false"
+                            aria-label="Open contract: {{ $contract['title'] }}"
+                        >
+                            <div class="employee-contract-copy">
+                                <div class="employee-contract-title-row">
+                                    <h3>{{ $contract['title'] }}</h3>
+                                    <span class="employee-contract-status {{ $contract['status_class'] }}">{{ $contract['status'] }}</span>
                                 </div>
+                                <p>{{ $contract['instructions'] }}@if ($contract['date']) <span>{{ $contract['date'] }}</span>@endif</p>
+                                @if ($contract['feedback'])
+                                    <p class="employee-contract-feedback"><strong>HR feedback:</strong> {{ $contract['feedback'] }}</p>
+                                @endif
+                                <span class="employee-contract-open-hint">Open contract <span aria-hidden="true">&rarr;</span></span>
+                            </div>
+                        </button>
+                    @endforeach
+                </div>
+            @else
+                <p class="employee-contract-empty">No contracts to display yet. Documents shared by HR will appear here.</p>
+            @endif
+        </section>
+
+        <aside class="sa-card employee-status-guide" aria-labelledby="employee-status-guide-title">
+            <p class="employee-dashboard-eyebrow">STATUS GUIDE</p>
+            <h2 id="employee-status-guide-title">Know what comes next</h2>
+            <p class="employee-status-guide-intro">Each label shows where a contract is in the process.</p>
+            <ul class="employee-status-guide-list">
+                <li>
+                    <span class="employee-status-dot action" aria-hidden="true"></span>
+                    <div><strong>Needs your action</strong><p>Open the contract to review it, upload a completed file, or respond to feedback.</p></div>
+                </li>
+                <li>
+                    <span class="employee-status-dot review" aria-hidden="true"></span>
+                    <div><strong>With HR for review</strong><p>Your submitted file is with HR. The status will update when it has been reviewed.</p></div>
+                </li>
+                <li>
+                    <span class="employee-status-dot complete" aria-hidden="true"></span>
+                    <div><strong>Complete</strong><p>You opened a final copy or HR approved your returned contract.</p></div>
+                </li>
+            </ul>
+            <a class="employee-status-guide-link" href="{{ route('admin.contracts') }}">View all contracts</a>
+        </aside>
+    </div>
+
+    @foreach ($recentContracts as $contract)
+        <dialog
+            class="employee-contract-dialog"
+            id="employee-contract-dialog-{{ $contract['id'] }}"
+            aria-labelledby="employee-contract-dialog-title-{{ $contract['id'] }}"
+        >
+            <header class="contract-modal-header">
+                <div>
+                    <span class="contract-modal-eyebrow">CONTRACT DETAILS</span>
+                    <h2 id="employee-contract-dialog-title-{{ $contract['id'] }}">{{ $contract['title'] }}</h2>
+                    <p>{{ $contract['instructions'] }}@if ($contract['date']) | {{ $contract['date'] }}@endif</p>
+                </div>
+                <button class="contract-modal-close" type="button" data-close-employee-contract aria-label="Close dialog">×</button>
+            </header>
+
+            <div class="employee-contract-modal-layout">
+                <section class="employee-contract-preview-pane" aria-label="Contract preview">
+                    <div class="employee-contract-preview-toolbar">
+                        <span>DOCUMENT PREVIEW</span>
+                        @if ($contract['is_previewable'])
+                            <a href="{{ route('admin.contracts.preview', [$contract['id'], 'track_open' => 1]) }}" target="_blank" rel="noopener">Open in new tab</a>
+                        @endif
+                    </div>
+                    @if ($contract['is_previewable'])
+                        <iframe
+                            data-contract-preview
+                            data-src="{{ route('admin.contracts.preview', [$contract['id'], 'track_open' => 1]) }}"
+                            title="Preview of {{ $contract['title'] }}"
+                            loading="lazy"
+                        ></iframe>
+                    @else
+                        <div class="employee-contract-preview-unavailable">
+                            <strong>{{ strtoupper(pathinfo($contract['filename'], PATHINFO_EXTENSION) ?: 'FILE') }}</strong>
+                            <p>A preview is not available for this file type. Download the file to view it.</p>
+                        </div>
+                    @endif
+                </section>
+
+                <aside class="employee-contract-modal-details">
+                    <span class="employee-contract-status {{ $contract['status_class'] }}">{{ $contract['status'] }}</span>
+                    <p class="employee-contract-modal-filename">{{ $contract['filename'] }}</p>
+
+                    @if ($contract['response_mode'] === 'requires_return')
+                        <section class="contract-response-panel" aria-label="Contract response">
+                            @if ($contract['recipient_status'] === 'Approved')
+                                <p class="contract-response-message approved">Your submitted version is approved and is now your final copy.</p>
+                            @elseif ($contract['recipient_status'] === 'Submitted')
+                                <p class="contract-response-message pending">Your file was sent to HR. You can upload a replacement while it is under review.</p>
+                                <a class="contract-action-secondary contract-own-response-link" href="{{ route('admin.contracts.response.own-download', $contract['id']) }}">Download your submitted file</a>
+                            @elseif ($contract['recipient_status'] === 'Changes Requested')
+                                <p class="contract-response-message revision">HR requested a revision. Update your file and send it back for another review.</p>
+                                @if ($contract['feedback'])
+                                    <div class="contract-feedback-note"><strong>HR feedback</strong><p>{{ $contract['feedback'] }}</p></div>
+                                @endif
+                                @if ($contract['has_returned_file'])
+                                    <a class="contract-action-secondary contract-own-response-link" href="{{ route('admin.contracts.response.own-download', $contract['id']) }}">Download your previous submission</a>
+                                @endif
+                            @else
+                                <p class="contract-response-message pending">This copy needs your completed file before HR can finalize it.</p>
+                            @endif
+
+                            @if ((string) session('open_employee_contract') === (string) $contract['id'] && session('status'))
+                                <p class="contract-response-message approved" role="status">{{ session('status') }}</p>
+                            @endif
+                            @if ((string) old('employee_dashboard_contract_id') === (string) $contract['id'] && $errors->has('file'))
+                                <p class="contract-response-message revision" role="alert">{{ $errors->first('file') }}</p>
+                            @endif
+
+                            @if ($contract['recipient_status'] !== 'Approved')
+                                <form class="contract-response-form" method="POST" action="{{ route('admin.contracts.response.submit', $contract['id']) }}" enctype="multipart/form-data">
+                                    @csrf
+                                    <input type="hidden" name="employee_dashboard_contract_id" value="{{ $contract['id'] }}">
+                                    <label for="employee-contract-response-file-{{ $contract['id'] }}">{{ in_array($contract['recipient_status'], ['Submitted', 'Changes Requested'], true) ? 'Replace completed file' : 'Upload completed file' }}</label>
+                                    <input id="employee-contract-response-file-{{ $contract['id'] }}" type="file" name="file" accept=".pdf,.doc,.docx,.odt" required>
+                                    <small>PDF or Word is recommended. Maximum file size: 35 MB.</small>
+                                    <button class="contract-action-primary" type="submit">{{ in_array($contract['recipient_status'], ['Submitted', 'Changes Requested'], true) ? 'Send updated file to HR' : 'Send to HR for review' }}</button>
+                                </form>
                             @endif
                         </section>
+                    @else
+                        <p class="employee-contract-final-copy">This is a final copy. No response is required.</p>
+                    @endif
 
-                        <aside class="employee-contract-modal-details">
-                            <span class="employee-contract-status {{ $contract['status_class'] }}">{{ $contract['status'] }}</span>
-                            <p class="employee-contract-modal-filename">{{ $contract['filename'] }}</p>
-
-                            @if ($contract['response_mode'] === 'requires_return')
-                                <section class="contract-response-panel" aria-label="Contract response">
-                                    @if ($contract['recipient_status'] === 'Approved')
-                                        <p class="contract-response-message approved">Your submitted version is approved and is now your final copy.</p>
-                                    @elseif ($contract['recipient_status'] === 'Submitted')
-                                        <p class="contract-response-message pending">Your file was sent to HR. You can upload a replacement while it is under review.</p>
-                                        <a class="contract-action-secondary contract-own-response-link" href="{{ route('admin.contracts.response.own-download', $contract['id']) }}">Download your submitted file</a>
-                                    @elseif ($contract['recipient_status'] === 'Changes Requested')
-                                        <p class="contract-response-message revision">HR requested a revision. Update your file and send it back for another review.</p>
-                                        @if ($contract['feedback'])
-                                            <div class="contract-feedback-note"><strong>HR feedback</strong><p>{{ $contract['feedback'] }}</p></div>
-                                        @endif
-                                        @if ($contract['has_returned_file'])
-                                            <a class="contract-action-secondary contract-own-response-link" href="{{ route('admin.contracts.response.own-download', $contract['id']) }}">Download your previous submission</a>
-                                        @endif
-                                    @else
-                                        <p class="contract-response-message pending">This copy needs your completed file before HR can finalize it.</p>
-                                    @endif
-
-                                    @if ((string) session('open_employee_contract') === (string) $contract['id'] && session('status'))
-                                        <p class="contract-response-message approved" role="status">{{ session('status') }}</p>
-                                    @endif
-                                    @if ((string) old('employee_dashboard_contract_id') === (string) $contract['id'] && $errors->has('file'))
-                                        <p class="contract-response-message revision" role="alert">{{ $errors->first('file') }}</p>
-                                    @endif
-
-                                    @if ($contract['recipient_status'] !== 'Approved')
-                                        <form class="contract-response-form" method="POST" action="{{ route('admin.contracts.response.submit', $contract['id']) }}" enctype="multipart/form-data">
-                                            @csrf
-                                            <input type="hidden" name="employee_dashboard_contract_id" value="{{ $contract['id'] }}">
-                                            <label for="employee-contract-response-file-{{ $contract['id'] }}">{{ in_array($contract['recipient_status'], ['Submitted', 'Changes Requested'], true) ? 'Replace completed file' : 'Upload completed file' }}</label>
-                                            <input id="employee-contract-response-file-{{ $contract['id'] }}" type="file" name="file" accept=".pdf,.doc,.docx,.odt" required>
-                                            <small>PDF or Word is recommended. Maximum file size: 35 MB.</small>
-                                            <button class="contract-action-primary" type="submit">{{ in_array($contract['recipient_status'], ['Submitted', 'Changes Requested'], true) ? 'Send updated file to HR' : 'Send to HR for review' }}</button>
-                                        </form>
-                                    @endif
-                                </section>
-                            @else
-                                <p class="employee-contract-final-copy">This is a final copy. No response is required.</p>
+                    <div class="employee-contract-downloads">
+                        @if ($contract['is_template'])
+                            <a class="contract-action-primary" href="{{ route('admin.contracts.download', [$contract['id'], 'format' => 'pdf']) }}">Download PDF</a>
+                            <a class="contract-action-secondary" href="{{ route('admin.contracts.download', [$contract['id'], 'format' => 'docx']) }}">Download Word</a>
+                            @if ($contract['has_original_pdf'])
+                                <a class="contract-action-secondary" href="{{ route('admin.contracts.download', [$contract['id'], 'original' => 1]) }}">Download original PDF</a>
                             @endif
-
-                            <div class="employee-contract-downloads">
-                                @if ($contract['is_template'])
-                                    <a class="contract-action-primary" href="{{ route('admin.contracts.download', [$contract['id'], 'format' => 'pdf']) }}">Download PDF</a>
-                                    <a class="contract-action-secondary" href="{{ route('admin.contracts.download', [$contract['id'], 'format' => 'docx']) }}">Download Word</a>
-                                    @if ($contract['has_original_pdf'])
-                                        <a class="contract-action-secondary" href="{{ route('admin.contracts.download', [$contract['id'], 'original' => 1]) }}">Download original PDF</a>
-                                    @endif
-                                @else
-                                    <a class="contract-action-primary" href="{{ route('admin.contracts.download', $contract['id']) }}">Download contract</a>
-                                @endif
-                            </div>
-                        </aside>
+                        @else
+                            <a class="contract-action-primary" href="{{ route('admin.contracts.download', $contract['id']) }}">Download contract</a>
+                        @endif
                     </div>
-                </dialog>
-            @endforeach
-        @else
-            <p class="employee-contract-empty">No contracts to display yet. Documents shared by HR will appear here.</p>
-        @endif
-    </section>
+                </aside>
+            </div>
+        </dialog>
+    @endforeach
 
     <style>
         .sa-head{min-height:54px;margin-bottom:12px;padding-top:12px;padding-bottom:12px}
@@ -241,7 +264,18 @@
         .employee-next-step>p:not(.employee-dashboard-eyebrow){margin:5px 0 0;color:#71889a;font-size:10px;line-height:1.45}
         .employee-next-step-link{display:inline-flex;align-items:center;margin-top:8px;color:#07558a;font-size:10px;font-weight:800}
         .employee-next-step-link:hover{text-decoration:underline}
+        .employee-dashboard-lower{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(250px,.82fr);align-items:stretch;gap:12px}
         .employee-contracts-card{padding:13px 15px}
+        .employee-status-guide{display:flex;min-width:0;flex-direction:column;padding:14px}
+        .employee-status-guide h2{margin:0;color:#142c4e;font-family:Manrope,sans-serif;font-size:15px;letter-spacing:-.02em}
+        .employee-status-guide-intro{margin:4px 0 0;color:#71889a;font-size:10px;line-height:1.45}
+        .employee-status-guide-list{display:grid;gap:0;margin:10px 0 0;padding:0;list-style:none}
+        .employee-status-guide-list li{display:grid;grid-template-columns:8px minmax(0,1fr);align-items:start;gap:8px;border-top:1px solid #edf1f4;padding:9px 0}
+        .employee-status-guide-list .employee-status-dot{margin-top:3px}
+        .employee-status-guide-list strong{color:#173c56;font-size:10px}
+        .employee-status-guide-list p{margin:3px 0 0;color:#71889a;font-size:9px;line-height:1.45}
+        .employee-status-guide-link{display:inline-flex;align-items:center;margin-top:auto;padding-top:8px;color:#07558a;font-size:10px;font-weight:800}
+        .employee-status-guide-link:hover{text-decoration:underline}
         .employee-contracts-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:9px}
         .employee-contracts-header .employee-dashboard-eyebrow{margin-bottom:2px}.employee-contracts-header>span{color:#71889a;font-size:10px}
         .employee-contract-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -283,7 +317,7 @@
         .employee-contract-dialog .contract-response-panel{margin-top:10px;padding:9px}
         .employee-contract-dialog .contract-response-form input[type=file]{font-size:9px}
         .employee-contract-dialog .contract-response-form small{line-height:1.4}
-        @media(max-width:850px){.employee-dashboard-overview{grid-template-columns:1fr}.employee-next-step{border-top:1px solid #e5ebef;border-left:0;padding:12px 0 0}}
+        @media(max-width:850px){.employee-dashboard-overview,.employee-dashboard-lower{grid-template-columns:1fr}.employee-next-step{border-top:1px solid #e5ebef;border-left:0;padding:12px 0 0}}
         @media(max-width:760px){.employee-contract-dialog{width:calc(100vw - 18px);height:calc(100vh - 18px);max-height:calc(100vh - 18px);border-radius:11px}.employee-contract-modal-layout{grid-template-columns:1fr;overflow-y:auto}.employee-contract-preview-pane{height:42vh;min-height:260px;border-right:0;border-bottom:1px solid #e0e8ed}.employee-contract-modal-details{overflow:visible}}
         @media(max-width:640px){.sa-head{min-height:0;padding-top:11px;padding-bottom:11px}.employee-dashboard-heading{align-items:flex-start;flex-direction:column;gap:10px}.employee-profile-summary{width:100%}.employee-dashboard-overview,.employee-contracts-card{padding:12px}.employee-progress-stats{grid-template-columns:1fr;gap:8px}.employee-contract-list{grid-template-columns:1fr}.employee-contract-dialog .contract-modal-header{gap:10px;padding:12px}.employee-contract-dialog .contract-modal-header h2{font-size:16px}.employee-contract-modal-details{padding:12px}}
         @media(prefers-reduced-motion:reduce){.employee-progress-track span{transition:none}}
