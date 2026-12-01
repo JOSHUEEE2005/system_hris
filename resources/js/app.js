@@ -586,11 +586,16 @@ const openPersonalContracts = (trigger) => {
         actions.className = 'contract-recipient-contract-actions';
         const removeAccessForm = createRecipientContractAction(
             recipientStatus.dataset.recipientRemovalUrl,
-            'Remove access',
+            'Remove from this person',
             'contract-action-secondary',
             `Remove ${name}'s access to "${title}"? They will no longer be able to view or download it.`,
         );
         if (removeAccessForm) actions.append(removeAccessForm);
+
+        const removeWarning = document.createElement('small');
+        removeWarning.className = 'contract-recipient-contract-remove-warning';
+        removeWarning.textContent = `Only ${name} loses access; other recipients keep this contract.`;
+        actions.append(removeWarning);
 
         const deleteContractForm = createRecipientContractAction(
             card.dataset.contractDeleteUrl,
