@@ -19,162 +19,93 @@
     </nav>
 
     @if ($tab === 'file')
-        <form method="POST" action="{{ route('employee.leaves.store') }}" class="leave-document">
+        @php
+            $employmentChoice = $profile['profile_type'] === 'Intern'
+                ? 'Intern'
+                : $profile['employment_status'];
+        @endphp
+        <form method="POST" action="{{ route('employee.leaves.store') }}" class="leave-paper-form">
             @csrf
-
-            <header class="leave-document-header">
-                <div class="leave-document-wordmark">
-                    <strong>GPCCI</strong>
-                    <span>AHK · GERMAN-PHILIPPINE</span>
-                </div>
-                <div class="leave-document-title">
-                    <h2>LEAVE REQUEST FORM</h2>
-                    <p>German-Philippine Chamber of Commerce and Industry</p>
-                </div>
-            </header>
 
             @if ($errors->any())
                 <div class="leave-form-errors" role="alert">
-                    <strong>Please check the form and correct the highlighted information.</strong>
+                    <strong>Please correct the following before submitting:</strong>
+                    <ul>
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
                 </div>
             @endif
 
-            <table class="leave-document-grid">
-                <tbody>
-                    <tr>
-                        <td>
-                            <span class="leave-document-label">{{ $profile['profile_type'] }} name</span>
-                            <span class="leave-document-value">{{ $profile['employee_name'] }}</span>
-                        </td>
-                        <td>
-                            <span class="leave-document-label">{{ $profile['profile_type'] }} no. / Date filed</span>
-                            <span class="leave-document-value">{{ $profile['employee_number'] ?: '—' }} &nbsp; / &nbsp; {{ now()->format('F j, Y') }}</span>
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>
-                            <span class="leave-document-label">Designation</span>
-                            <span class="leave-document-value">{{ $profile['designation'] ?: '—' }}</span>
-                        </td>
-                        <td>
-                            <span class="leave-document-label">Department</span>
-                            <span class="leave-document-value">{{ $profile['department'] ?: '—' }}</span>
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>
-                            <span class="leave-document-label">Employment status</span>
-                            <span class="leave-document-value">{{ $profile['employment_status'] ?: '—' }}</span>
-                        </td>
-                        <td>
-                            <span class="leave-document-label">Type of leave / Pay type <span class="leave-required">*</span></span>
-                            <div class="leave-document-inline">
-                                <select id="leave-type" name="leave_type" aria-label="Type of leave" required>
-                                    <option value="">Select leave</option>
-                                    @foreach (['Vacation', 'Sick', 'Overtime Offset'] as $leaveType)
-                                        <option value="{{ $leaveType }}" @selected(old('leave_type') === $leaveType)>{{ $leaveType }}</option>
-                                    @endforeach
-                                </select>
-                                <span aria-hidden="true">/</span>
-                                <select id="pay-type" name="pay_type" aria-label="Pay type" required>
-                                    <option value="">Select pay</option>
-                                    @foreach (['Paid', 'Unpaid'] as $payType)
-                                        <option value="{{ $payType }}" @selected(old('pay_type') === $payType)>{{ $payType }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            @error('leave_type') <small class="leave-field-error">{{ $message }}</small> @enderror
-                            @error('pay_type') <small class="leave-field-error">{{ $message }}</small> @enderror
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>
-                            <span class="leave-document-label">Coverage dates <span class="leave-required">*</span></span>
-                            <div class="leave-document-inline">
-                                <input id="leave-start-date" type="date" name="start_date" aria-label="First day of leave" value="{{ old('start_date') }}" required>
-                                <span aria-hidden="true">–</span>
-                                <input id="leave-end-date" type="date" name="end_date" aria-label="Last day of leave" value="{{ old('end_date') }}" required>
-                            </div>
-                            @error('start_date') <small class="leave-field-error">{{ $message }}</small> @enderror
-                            @error('end_date') <small class="leave-field-error">{{ $message }}</small> @enderror
-                        </td>
-                        <td>
-                            <span class="leave-document-label">No. of days / Return date <span class="leave-required">*</span></span>
-                            <div class="leave-document-inline">
-                                <input id="leave-days" type="number" name="number_of_days" min="0.01" max="365" step="0.01" inputmode="decimal" aria-label="Number of days" value="{{ old('number_of_days') }}" placeholder="Days" required>
-                                <span>days &nbsp; /</span>
-                                <input id="leave-return-date" type="date" name="return_date" aria-label="Return date" value="{{ old('return_date') }}" required>
-                            </div>
-                            @error('number_of_days') <small class="leave-field-error">{{ $message }}</small> @enderror
-                            @error('return_date') <small class="leave-field-error">{{ $message }}</small> @enderror
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>
-                            <label class="leave-document-label" for="leave-urgent-mobile">Urgent contact mobile</label>
-                            <input class="leave-document-input" id="leave-urgent-mobile" type="tel" name="urgent_contact_mobile" maxlength="30" value="{{ old('urgent_contact_mobile', $profile['contact_number']) }}">
-                            @error('urgent_contact_mobile') <small class="leave-field-error">{{ $message }}</small> @enderror
-                        </td>
-                        <td>
-                            <label class="leave-document-label" for="leave-urgent-email">Urgent contact email</label>
-                            <input class="leave-document-input" id="leave-urgent-email" type="email" name="urgent_contact_email" maxlength="150" value="{{ old('urgent_contact_email', $profile['email']) }}">
-                            @error('urgent_contact_email') <small class="leave-field-error">{{ $message }}</small> @enderror
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+            <div class="leave-paper-viewport">
+                <div class="leave-paper" role="group" aria-label="Leave request form">
+                    <img class="leave-paper-background" src="{{ asset('images/leave-request-template.jpg') }}" alt="">
 
-            <label class="leave-document-section-title" for="leave-reason">REASON FOR LEAVE / OVERTIME <span class="leave-required">*</span></label>
-            <textarea class="leave-document-reason" id="leave-reason" name="reason" rows="4" maxlength="3000" required>{{ old('reason') }}</textarea>
-            @error('reason') <small class="leave-field-error">{{ $message }}</small> @enderror
+                    <span class="leave-paper-value" style="left:76.8%;top:5.2%;width:20.8%">{{ $profile['employee_number'] }}</span>
+                    <span class="leave-paper-value" style="left:76.8%;top:7.55%;width:20.8%">{{ now()->format('F j, Y') }}</span>
+                    <span class="leave-paper-value" style="left:19.85%;top:11.5%;width:47.05%">{{ $profile['employee_name'] }}</span>
+                    <span class="leave-paper-value" style="left:19.85%;top:13.85%;width:47.05%">{{ $profile['designation'] }}</span>
+                    <span class="leave-paper-value" style="left:19.85%;top:16.2%;width:47.05%">{{ $profile['department'] }}</span>
 
-            <h3 class="leave-document-section-title">EMPLOYEE / INTERN CONFIRMATION</h3>
-            <table class="leave-document-grid leave-confirmation-grid">
-                <tbody>
-                    <tr>
-                        <td>
-                            <span class="leave-document-label">Electronic signature</span>
-                            <span class="leave-document-value">{{ $profile['employee_name'] }}</span>
-                        </td>
-                        <td>
-                            <span class="leave-document-label">Confirmation <span class="leave-required">*</span></span>
-                            <label class="leave-document-checkbox" for="signature-confirmed">
-                                <input id="signature-confirmed" type="checkbox" name="signature_confirmed" value="1" @checked(old('signature_confirmed')) required>
-                                <span>I confirm this request and the information provided.</span>
-                            </label>
-                            @error('signature_confirmed') <small class="leave-field-error">{{ $message }}</small> @enderror
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                    @if (in_array($employmentChoice, ['Regular', 'Probationary', 'Consultant', 'Intern'], true))
+                        @php
+                            $employmentMarks = [
+                                'Regular' => 21.2,
+                                'Probationary' => 35.1,
+                                'Consultant' => 50.7,
+                                'Intern' => 64.7,
+                            ];
+                        @endphp
+                        <span class="leave-paper-mark" style="left:{{ $employmentMarks[$employmentChoice] }}%;top:18.55%" aria-label="{{ $employmentChoice }} employment status selected">X</span>
+                    @endif
 
-            <div class="leave-document-status">
-                <strong>Request status:</strong> Not submitted · Filed {{ now()->format('F j, Y') }}
+                    <label class="leave-paper-option" style="left:19.8%;top:21.35%;width:3.42%;height:2.22%">
+                        <input type="radio" name="pay_type" value="Paid" aria-label="Paid" @checked(old('pay_type') === 'Paid') required>
+                        <span aria-hidden="true"></span>
+                    </label>
+                    <label class="leave-paper-option" style="left:33.85%;top:21.35%;width:3.42%;height:2.22%">
+                        <input type="radio" name="pay_type" value="Unpaid" aria-label="Unpaid" @checked(old('pay_type') === 'Unpaid') required>
+                        <span aria-hidden="true"></span>
+                    </label>
+                    <label class="leave-paper-option" style="left:49.4%;top:21.35%;width:3.42%;height:2.22%">
+                        <input type="radio" name="leave_type" value="Vacation" aria-label="Vacation leave" @checked(old('leave_type') === 'Vacation') required>
+                        <span aria-hidden="true"></span>
+                    </label>
+                    <label class="leave-paper-option" style="left:63.6%;top:21.35%;width:3.42%;height:2.22%">
+                        <input type="radio" name="leave_type" value="Sick" aria-label="Sick leave" @checked(old('leave_type') === 'Sick') required>
+                        <span aria-hidden="true"></span>
+                    </label>
+                    <label class="leave-paper-option" style="left:76.75%;top:21.35%;width:3.42%;height:2.22%">
+                        <input type="radio" name="leave_type" value="Overtime Offset" aria-label="Overtime offset leave" @checked(old('leave_type') === 'Overtime Offset') required>
+                        <span aria-hidden="true"></span>
+                    </label>
+
+                    <input class="leave-paper-control" style="left:19.85%;top:26.8%;width:17.2%;height:1.5%" type="date" name="start_date" aria-label="First day of leave" value="{{ old('start_date') }}" required>
+                    <span class="leave-paper-separator" style="left:37.2%;top:26.8%">–</span>
+                    <input class="leave-paper-control" style="left:39.2%;top:26.8%;width:16.8%;height:1.5%" type="date" name="end_date" aria-label="Last day of leave" value="{{ old('end_date') }}" required>
+                    <input class="leave-paper-control" style="left:66.9%;top:26.8%;width:30.6%;height:1.5%" type="number" name="number_of_days" min="0.01" max="365" step="0.01" inputmode="decimal" aria-label="Number of days" value="{{ old('number_of_days') }}" required>
+                    <input class="leave-paper-control" style="left:19.85%;top:29.1%;width:36.3%;height:1.5%" type="date" name="return_date" aria-label="Return date" value="{{ old('return_date') }}" required>
+
+                    <span class="leave-paper-patch" style="left:2.4%;top:33.45%;width:11%;height:1.8%" aria-hidden="true"></span>
+                    <textarea class="leave-paper-reason" style="left:2.55%;top:33.65%;width:94.8%;height:6.25%" name="reason" aria-label="Reason for leave or overtime" maxlength="3000" required>{{ old('reason') }}</textarea>
+
+                    <input class="leave-paper-control" style="left:46.2%;top:41.5%;width:19.5%;height:1.5%" type="tel" name="urgent_contact_mobile" aria-label="Urgent contact mobile" maxlength="30" value="{{ old('urgent_contact_mobile', $profile['contact_number']) }}">
+                    <input class="leave-paper-control" style="left:71.6%;top:41.5%;width:8.6%;height:1.5%" type="email" name="urgent_contact_email" aria-label="Urgent contact email" maxlength="150" value="{{ old('urgent_contact_email', $profile['email']) }}">
+
+                    <span class="leave-paper-patch" style="left:2.4%;top:46%;width:12.5%;height:1.8%" aria-hidden="true"></span>
+                    <span class="leave-paper-value leave-paper-signature-label" style="left:2.7%;top:46.25%;width:17%">{{ $profile['profile_type'] }}'s Signature</span>
+                    <span class="leave-paper-value" style="left:23.25%;top:46.25%;width:43.5%">{{ $profile['employee_name'] }}</span>
+                </div>
             </div>
 
-            <h3 class="leave-document-section-title">FOR HR / IMMEDIATE SUPERIOR REVIEW</h3>
-            <table class="leave-document-grid leave-review-grid">
-                <tbody>
-                    <tr>
-                        <td>
-                            <span class="leave-document-label">Leave balance / remarks</span>
-                            <span class="leave-review-space"></span>
-                        </td>
-                        <td>
-                            <span class="leave-document-label">Approval</span>
-                            <span class="leave-review-value">☐ Approved &nbsp; ☐ Disapproved</span>
-                        </td>
-                    </tr>
-                    <tr>
-                        <td><span class="leave-review-value">Noted by: __________________________</span></td>
-                        <td><span class="leave-review-value">Approved by: __________________________</span></td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <footer class="leave-document-footer">
+            <div class="leave-paper-consent">
+                <label>
+                    <input type="checkbox" name="signature_confirmed" value="1" @checked(old('signature_confirmed')) required>
+                    <span>I confirm that the information provided is accurate and I am submitting this request.</span>
+                </label>
                 <button class="leave-submit-button" type="submit">Submit leave request</button>
-            </footer>
+            </div>
         </form>
     @else
         <section class="leave-history-section" aria-labelledby="leave-history-title">

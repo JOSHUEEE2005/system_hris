@@ -3,81 +3,88 @@
 <head>
     <meta charset="utf-8">
     <style>
-        @page { margin: 34px 38px; }
-        body { color: #172d44; font-family: DejaVu Sans, sans-serif; font-size: 10px; }
-        .header { border-bottom: 3px solid #e4bb45; padding-bottom: 13px; }
-        .header-table, .grid, .review-grid { width: 100%; border-collapse: collapse; }
-        .wordmark { display: inline-block; border-left: 5px solid #e4bb45; padding: 5px 0 5px 10px; }
-        .wordmark strong { display: block; color: #173c56; font-size: 15px; letter-spacing: .08em; }
-        .wordmark span { display: block; margin-top: 3px; color: #60758a; font-size: 8px; font-weight: bold; letter-spacing: .16em; }
-        .title { color: #142c4e; font-size: 19px; font-weight: bold; text-align: right; }
-        .subtitle { color: #627588; font-size: 9px; text-align: right; }
-        .identity { margin-top: 16px; }
-        .grid td { width: 50%; padding: 8px 10px; border: 1px solid #d6e0e7; vertical-align: top; }
-        .label { display: block; margin-bottom: 4px; color: #60758a; font-size: 8px; font-weight: bold; text-transform: uppercase; }
-        .value { display: block; min-height: 13px; color: #172d44; font-size: 10px; }
-        .section-title { margin: 18px 0 7px; padding: 7px 9px; background: #edf4f8; color: #155578; font-size: 9px; font-weight: bold; letter-spacing: .06em; text-transform: uppercase; }
-        .reason { min-height: 66px; padding: 10px; border: 1px solid #d6e0e7; line-height: 1.6; white-space: pre-wrap; }
-        .status { margin-top: 15px; padding: 10px 12px; border-left: 4px solid #d5a928; background: #fff8df; color: #654d13; }
-        .review-grid td { height: 45px; width: 50%; padding: 9px; border: 1px solid #d6e0e7; color: #778899; vertical-align: top; }
-        .footer { margin-top: 14px; color: #76899a; font-size: 8px; text-align: center; }
+        @page { size: A4 portrait; margin: 0; }
+        html, body { width: 595.28pt; height: 841.89pt; margin: 0; padding: 0; }
+        .form-page { position: relative; width: 595.28pt; height: 841.89pt; overflow: hidden; color: #111; font-family: DejaVu Sans, sans-serif; }
+        .template { position: absolute; top: 0; left: 0; width: 595.28pt; height: 841.89pt; }
+        .value, .mark, .mask, .reason { position: absolute; z-index: 1; }
+        .value { overflow: hidden; color: #111; font-size: 8pt; line-height: 1; white-space: nowrap; }
+        .employee-number { top: 44pt; left: 458pt; width: 121pt; }
+        .date-filed { top: 63.5pt; left: 458pt; width: 121pt; }
+        .employee-name { top: 96.5pt; left: 119pt; width: 278pt; }
+        .designation { top: 116.2pt; left: 119pt; width: 278pt; }
+        .department { top: 135.9pt; left: 119pt; width: 278pt; }
+        .coverage-dates { top: 225pt; left: 119pt; width: 214pt; }
+        .number-of-days { top: 225pt; left: 399pt; width: 178pt; }
+        .return-date { top: 244pt; left: 119pt; width: 214pt; }
+        .mark { color: #111; font-size: 10pt; font-weight: bold; line-height: 1; }
+        .reason-mask { top: 282pt; left: 14.5pt; width: 66pt; height: 15.5pt; background: #fff; }
+        .reason { top: 282pt; left: 15pt; width: 564pt; height: 53pt; overflow: hidden; padding-top: 2.5pt; box-sizing: border-box; color: #111; font-size: 8pt; line-height: 17.7pt; white-space: pre-wrap; }
+        .urgent-mobile { top: 348.5pt; left: 275pt; width: 116pt; }
+        .urgent-email { top: 348.5pt; left: 426pt; width: 50pt; }
+        .signature-mask { top: 388pt; left: 14.5pt; width: 76pt; height: 15pt; background: #fff; }
+        .signature-label { top: 390pt; left: 16.3pt; width: 80pt; }
+        .signature-name { top: 389pt; left: 139pt; width: 258pt; }
     </style>
 </head>
 <body>
-    <div class="header">
-        <table class="header-table">
-            <tr>
-                <td><div class="wordmark"><strong>GPCCI</strong><span>AHK · GERMAN-PHILIPPINE</span></div></td>
-                <td>
-                    <div class="title">LEAVE REQUEST FORM</div>
-                    <div class="subtitle">German-Philippine Chamber of Commerce and Industry</div>
-                </td>
-            </tr>
-        </table>
-    </div>
+    @php
+        $employmentChoice = $leaveRequest->profile_type === 'Intern'
+            ? 'Intern'
+            : $leaveRequest->employment_status;
+    @endphp
+    <main class="form-page">
+        <img class="template" src="{{ $templateImage }}" alt="">
 
-    <table class="grid identity">
-        <tr>
-            <td><span class="label">{{ $leaveRequest->profile_type }} name</span><span class="value">{{ $leaveRequest->employee_name }}</span></td>
-            <td><span class="label">{{ $leaveRequest->profile_type }} no. / Date filed</span><span class="value">{{ $leaveRequest->employee_number ?: '—' }} &nbsp; / &nbsp; {{ $leaveRequest->date_filed->format('F j, Y') }}</span></td>
-        </tr>
-        <tr>
-            <td><span class="label">Designation</span><span class="value">{{ $leaveRequest->designation ?: '—' }}</span></td>
-            <td><span class="label">Department</span><span class="value">{{ $leaveRequest->department ?: '—' }}</span></td>
-        </tr>
-        <tr>
-            <td><span class="label">Employment status</span><span class="value">{{ $leaveRequest->employment_status ?: $leaveRequest->profile_type }}</span></td>
-            <td><span class="label">Type of leave / Pay type</span><span class="value">{{ $leaveRequest->leave_type }} &nbsp; / &nbsp; {{ $leaveRequest->pay_type }}</span></td>
-        </tr>
-        <tr>
-            <td><span class="label">Coverage dates</span><span class="value">{{ $leaveRequest->start_date->format('M j, Y') }} – {{ $leaveRequest->end_date->format('M j, Y') }}</span></td>
-            <td><span class="label">No. of days / Return date</span><span class="value">{{ $leaveRequest->number_of_days }} days &nbsp; / &nbsp; {{ $leaveRequest->return_date->format('M j, Y') }}</span></td>
-        </tr>
-        <tr>
-            <td><span class="label">Urgent contact mobile</span><span class="value">{{ $leaveRequest->urgent_contact_mobile ?: '—' }}</span></td>
-            <td><span class="label">Urgent contact email</span><span class="value">{{ $leaveRequest->urgent_contact_email ?: '—' }}</span></td>
-        </tr>
-    </table>
+        <span class="value employee-number">{{ $leaveRequest->employee_number }}</span>
+        <span class="value date-filed">{{ $leaveRequest->date_filed->format('F j, Y') }}</span>
+        <span class="value employee-name">{{ $leaveRequest->employee_name }}</span>
+        <span class="value designation">{{ $leaveRequest->designation }}</span>
+        <span class="value department">{{ $leaveRequest->department }}</span>
 
-    <div class="section-title">Reason for leave / overtime</div>
-    <div class="reason">{{ $leaveRequest->reason }}</div>
+        @if (in_array($employmentChoice, ['Regular', 'Probationary', 'Consultant', 'Intern'], true))
+            @php
+                $employmentMarks = [
+                    'Regular' => 126,
+                    'Probationary' => 209,
+                    'Consultant' => 302,
+                    'Intern' => 385,
+                ];
+            @endphp
+            <span class="mark" style="top:157pt;left:{{ $employmentMarks[$employmentChoice] }}pt">X</span>
+        @endif
 
-    <div class="section-title">Employee / intern confirmation</div>
-    <table class="grid">
-        <tr>
-            <td><span class="label">Electronic signature</span><span class="value">{{ $leaveRequest->signature_name }}</span></td>
-            <td><span class="label">Confirmation</span><span class="value">Confirmed at submission</span></td>
-        </tr>
-    </table>
+        @php
+            $leaveMarks = [
+                'Paid' => 126,
+                'Unpaid' => 209,
+            ];
+            $categoryMarks = [
+                'Vacation' => 302,
+                'Sick' => 386,
+                'Overtime Offset' => 464,
+            ];
+        @endphp
+        @if (isset($leaveMarks[$leaveRequest->pay_type]))
+            <span class="mark" style="top:181pt;left:{{ $leaveMarks[$leaveRequest->pay_type] }}pt">X</span>
+        @endif
+        @if (isset($categoryMarks[$leaveRequest->leave_type]))
+            <span class="mark" style="top:181pt;left:{{ $categoryMarks[$leaveRequest->leave_type] }}pt">X</span>
+        @endif
 
-    <div class="status"><strong>Request status:</strong> {{ $leaveRequest->status }} · Filed {{ $leaveRequest->created_at->format('F j, Y \a\t g:i A') }}</div>
+        <span class="value coverage-dates">{{ $leaveRequest->start_date->format('M j, Y') }} – {{ $leaveRequest->end_date->format('M j, Y') }}</span>
+        <span class="value number-of-days">{{ $leaveRequest->number_of_days }}</span>
+        <span class="value return-date">{{ $leaveRequest->return_date->format('M j, Y') }}</span>
 
-    <div class="section-title">For HR / immediate superior review</div>
-    <table class="review-grid">
-        <tr><td>Leave balance / remarks:</td><td>Approval: &nbsp; ☐ Approved &nbsp; ☐ Disapproved</td></tr>
-        <tr><td>Noted by: __________________________</td><td>Approved by: __________________________</td></tr>
-    </table>
+        <span class="mask reason-mask"></span>
+        <div class="reason">{{ $leaveRequest->reason }}</div>
 
-    <div class="footer">This PDF is a copy of the request submitted through GPCCI HRIS.</div>
+        <span class="value urgent-mobile">{{ $leaveRequest->urgent_contact_mobile }}</span>
+        <span class="value urgent-email">{{ $leaveRequest->urgent_contact_email }}</span>
+
+        <span class="mask signature-mask"></span>
+        <span class="value signature-label">{{ $leaveRequest->profile_type }}'s Signature</span>
+        <span class="value signature-name">{{ $leaveRequest->signature_name }}</span>
+    </main>
 </body>
 </html>

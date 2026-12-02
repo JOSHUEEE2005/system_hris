@@ -83,11 +83,18 @@ class LeaveRequestController extends Controller
         $this->authorizeEmployeeSelfService($user);
 
         $submission = $user->leaveRequestSubmissions()->findOrFail($leaveRequest);
+        $templateImagePath = public_path('images/leave-request-template.jpg');
+        abort_unless(is_readable($templateImagePath), 500, 'The leave request form template is unavailable.');
+
+        $templateImage = file_get_contents($templateImagePath);
+        abort_if($templateImage === false, 500, 'The leave request form template could not be read.');
+
         $options = new Options;
         $options->set('isRemoteEnabled', false);
         $renderer = new Dompdf($options);
         $renderer->loadHtml(view('auth.leave-request-pdf', [
             'leaveRequest' => $submission,
+            'templateImage' => 'data:image/jpeg;base64,'.base64_encode($templateImage),
         ])->render());
         $renderer->setPaper('A4', 'portrait');
         $renderer->render();
