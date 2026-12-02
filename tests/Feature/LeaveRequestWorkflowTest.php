@@ -42,7 +42,8 @@ class LeaveRequestWorkflowTest extends TestCase
             ->assertSee('Intern')
             ->assertSee('09171234567')
             ->assertSee('New request')
-            ->assertSee('My requests');
+            ->assertSee('My requests')
+            ->assertSee('href="'.route('employee.leaves').'"', false);
     }
 
     public function test_employee_can_submit_a_request_and_download_their_pdf_copy(): void
