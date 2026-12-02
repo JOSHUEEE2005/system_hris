@@ -150,7 +150,9 @@
                 <a class="{{ request()->routeIs('admin.calendar') ? 'active' : '' }}" href="{{ route('admin.calendar') }}"><span class="sa-icon">▣</span><span class="sa-nav-label">Calendar</span></a>
             @endif
             <a class="{{ request()->routeIs('admin.contracts*') ? 'active' : '' }}" href="{{ route('admin.contracts') }}"><span class="sa-icon">♧</span><span class="sa-nav-label">Contracts</span></a>
-            <a class="{{ request()->routeIs('admin.leaves') ? 'active' : '' }}" href="{{ route('admin.leaves') }}"><span class="sa-icon">♙</span><span class="sa-nav-label">Leaves</span></a>
+            @if ($viewer->hasPermission('leave_requests.view'))
+                <a class="{{ request()->routeIs('admin.leaves') ? 'active' : '' }}" href="{{ route('admin.leaves') }}"><span class="sa-icon">♙</span><span class="sa-nav-label">Leaves</span></a>
+            @endif
             <a class="{{ request()->routeIs('admin.onboarding') ? 'active' : '' }}" href="{{ route('admin.onboarding') }}"><span class="sa-icon">☑</span><span class="sa-nav-label">Onboarding</span></a>
             @if ($viewer->hasPermission('audit.view'))
                 <a class="{{ request()->routeIs('admin.history') ? 'active' : '' }}" href="{{ route('admin.history') }}"><span class="sa-icon">↺</span><span class="sa-nav-label">History</span></a>
@@ -158,6 +160,9 @@
         @else
             <a class="{{ request()->routeIs('admin.contracts*') ? 'active' : '' }}" href="{{ route('admin.contracts') }}"><span class="sa-icon">♧</span><span class="sa-nav-label">Contracts</span></a>
             <a class="{{ request()->routeIs('employee.calendar') ? 'active' : '' }}" href="{{ route('employee.calendar') }}"><span class="sa-icon">▣</span><span class="sa-nav-label">Calendar</span></a>
+            @if ($viewer->hasPermission('leave_requests.self_manage'))
+                <a class="{{ request()->routeIs('employee.leaves*') ? 'active' : '' }}" href="{{ route('employee.leaves') }}"><span class="sa-icon">♙</span><span class="sa-nav-label">Leaves</span></a>
+            @endif
         @endif
     </nav>
     <div class="sa-app">

@@ -6,6 +6,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ContractController;
 use App\Http\Controllers\EmployeeCalendarController;
 use App\Http\Controllers\EmployeeDashboardController;
+use App\Http\Controllers\LeaveRequestController;
 use App\Http\Controllers\RegistrationController;
 use Illuminate\Support\Facades\Route;
 
@@ -24,6 +25,9 @@ Route::middleware(['auth', 'active'])->group(function () {
     })->name('applicant.portal');
     Route::get('/stay-tuned', EmployeeDashboardController::class)->name('stay-tuned');
     Route::get('/my-calendar', [EmployeeCalendarController::class, 'index'])->name('employee.calendar');
+    Route::get('/my-leaves', [LeaveRequestController::class, 'index'])->name('employee.leaves');
+    Route::post('/my-leaves', [LeaveRequestController::class, 'store'])->name('employee.leaves.store');
+    Route::get('/my-leaves/{leaveRequest}/download', [LeaveRequestController::class, 'download'])->name('employee.leaves.download');
 });
 
 Route::prefix('register')->name('register.')->group(function () {
@@ -52,7 +56,9 @@ Route::middleware(['auth', 'active'])->prefix('admin')->name('admin.')->group(fu
         Route::post('/contracts/{contract}/response', [ContractController::class, 'submitResponse'])->name('contracts.response.submit');
         Route::get('/contracts/{contract}/my-response', [ContractController::class, 'downloadOwnResponse'])->name('contracts.response.own-download');
     });
-    Route::get('/leaves', [AdminController::class, 'leavesPage'])->name('leaves');
+    Route::get('/leaves', [LeaveRequestController::class, 'adminIndex'])
+        ->middleware('permission:leave_requests.view')
+        ->name('leaves');
     Route::get('/onboarding', [AdminController::class, 'onboardingPage'])
         ->middleware('permission:onboarding.review')
         ->name('onboarding');

@@ -88,6 +88,11 @@ class User extends Authenticatable
         return $this->hasMany(ContractRecipient::class);
     }
 
+    public function leaveRequestSubmissions(): HasMany
+    {
+        return $this->hasMany(LeaveRequestSubmission::class);
+    }
+
     public function personalContractFolder(): HasOne
     {
         return $this->hasOne(ContractFolder::class);

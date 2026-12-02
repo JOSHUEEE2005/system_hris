@@ -182,11 +182,6 @@ class AdminController extends Controller
         return $events->sortBy(fn (array $event): string => $event['date'].'-'.($event['kind'] === 'start' ? '0' : '1').'-'.$event['name'])->values();
     }
 
-    public function leavesPage(): View
-    {
-        return view('admin.placeholder', ['pageTitle' => 'Leaves', 'pageDescription' => 'Review leave requests and balances.']);
-    }
-
     public function onboardingPage(): View
     {
         return view('admin.onboarding', [
