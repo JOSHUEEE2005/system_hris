@@ -35,6 +35,7 @@ class LeaveRequestController extends Controller
         $this->authorizeEmployeeSelfService($user);
 
         $data = $request->validate([
+            'employment_status' => ['required', 'in:Regular,Probationary,Consultant,Intern'],
             'leave_type' => ['required', 'in:Vacation,Sick,Overtime Offset'],
             'pay_type' => ['required', 'in:Paid,Unpaid'],
             'start_date' => ['required', 'date'],
@@ -55,7 +56,7 @@ class LeaveRequestController extends Controller
             'employee_name' => $profile['employee_name'],
             'designation' => $profile['designation'],
             'department' => $profile['department'],
-            'employment_status' => $profile['employment_status'],
+            'employment_status' => $data['employment_status'],
             'leave_type' => $data['leave_type'],
             'pay_type' => $data['pay_type'],
             'date_filed' => now()->toDateString(),

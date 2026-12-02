@@ -48,35 +48,40 @@
                     <span class="leave-paper-value" style="left:19.85%;top:13.85%;width:47.05%">{{ $profile['designation'] }}</span>
                     <span class="leave-paper-value" style="left:19.85%;top:16.2%;width:47.05%">{{ $profile['department'] }}</span>
 
-                    @if (in_array($employmentChoice, ['Regular', 'Probationary', 'Consultant', 'Intern'], true))
-                        @php
-                            $employmentMarks = [
-                                'Regular' => 21.2,
-                                'Probationary' => 35.1,
-                                'Consultant' => 50.7,
-                                'Intern' => 64.7,
-                            ];
-                        @endphp
-                        <span class="leave-paper-mark" style="left:{{ $employmentMarks[$employmentChoice] }}%;top:18.55%" aria-label="{{ $employmentChoice }} employment status selected">X</span>
-                    @endif
+                    <label class="leave-paper-option" style="left:21.2%;top:18.55%;width:12.5%;height:2.22%">
+                        <input type="radio" name="employment_status" value="Regular" aria-label="Regular employment status" @checked(old('employment_status', $employmentChoice) === 'Regular') required>
+                        <span aria-hidden="true"></span>
+                    </label>
+                    <label class="leave-paper-option" style="left:35.1%;top:18.55%;width:14.8%;height:2.22%">
+                        <input type="radio" name="employment_status" value="Probationary" aria-label="Probationary employment status" @checked(old('employment_status', $employmentChoice) === 'Probationary') required>
+                        <span aria-hidden="true"></span>
+                    </label>
+                    <label class="leave-paper-option" style="left:50.7%;top:18.55%;width:12.8%;height:2.22%">
+                        <input type="radio" name="employment_status" value="Consultant" aria-label="Consultant employment status" @checked(old('employment_status', $employmentChoice) === 'Consultant') required>
+                        <span aria-hidden="true"></span>
+                    </label>
+                    <label class="leave-paper-option" style="left:64.7%;top:18.55%;width:13.3%;height:2.22%">
+                        <input type="radio" name="employment_status" value="Intern" aria-label="Intern employment status" @checked(old('employment_status', $employmentChoice) === 'Intern') required>
+                        <span aria-hidden="true"></span>
+                    </label>
 
-                    <label class="leave-paper-option" style="left:19.8%;top:21.35%;width:3.42%;height:2.22%">
+                    <label class="leave-paper-option" style="left:19.8%;top:21.35%;width:13.2%;height:2.22%">
                         <input type="radio" name="pay_type" value="Paid" aria-label="Paid" @checked(old('pay_type') === 'Paid') required>
                         <span aria-hidden="true"></span>
                     </label>
-                    <label class="leave-paper-option" style="left:33.85%;top:21.35%;width:3.42%;height:2.22%">
+                    <label class="leave-paper-option" style="left:33.85%;top:21.35%;width:14.5%;height:2.22%">
                         <input type="radio" name="pay_type" value="Unpaid" aria-label="Unpaid" @checked(old('pay_type') === 'Unpaid') required>
                         <span aria-hidden="true"></span>
                     </label>
-                    <label class="leave-paper-option" style="left:49.4%;top:21.35%;width:3.42%;height:2.22%">
+                    <label class="leave-paper-option" style="left:49.4%;top:21.35%;width:13.2%;height:2.22%">
                         <input type="radio" name="leave_type" value="Vacation" aria-label="Vacation leave" @checked(old('leave_type') === 'Vacation') required>
                         <span aria-hidden="true"></span>
                     </label>
-                    <label class="leave-paper-option" style="left:63.6%;top:21.35%;width:3.42%;height:2.22%">
+                    <label class="leave-paper-option" style="left:63.6%;top:21.35%;width:12.8%;height:2.22%">
                         <input type="radio" name="leave_type" value="Sick" aria-label="Sick leave" @checked(old('leave_type') === 'Sick') required>
                         <span aria-hidden="true"></span>
                     </label>
-                    <label class="leave-paper-option" style="left:76.75%;top:21.35%;width:3.42%;height:2.22%">
+                    <label class="leave-paper-option" style="left:76.75%;top:21.35%;width:19.5%;height:2.22%">
                         <input type="radio" name="leave_type" value="Overtime Offset" aria-label="Overtime offset leave" @checked(old('leave_type') === 'Overtime Offset') required>
                         <span aria-hidden="true"></span>
                     </label>

@@ -40,6 +40,8 @@ class LeaveRequestWorkflowTest extends TestCase
             ->assertSee('INT-100')
             ->assertSee('Communications Intern')
             ->assertSee('Intern')
+            ->assertSee('name="employment_status" value="Intern"', false)
+            ->assertSee('name="employment_status" value="Intern" aria-label="Intern employment status" checked', false)
             ->assertSee('09171234567')
             ->assertSee('aria-label="Leave request form"', false)
             ->assertSee('leave-request-template.jpg')
@@ -65,6 +67,7 @@ class LeaveRequestWorkflowTest extends TestCase
         $this->actingAs($employeeUser)
             ->withHeader('referer', route('employee.leaves', ['tab' => 'file']))
             ->post(route('employee.leaves.store'), [
+                'employment_status' => 'Probationary',
                 'leave_type' => 'Vacation',
                 'pay_type' => 'Paid',
                 'start_date' => '2026-12-10',
@@ -84,7 +87,7 @@ class LeaveRequestWorkflowTest extends TestCase
         $this->assertSame('Jamie Rivera', $submission->employee_name);
         $this->assertSame('EMP-105', $submission->employee_number);
         $this->assertSame('HR Analyst', $submission->designation);
-        $this->assertSame('Regular', $submission->employment_status);
+        $this->assertSame('Probationary', $submission->employment_status);
         $this->assertSame('Submitted', $submission->status);
         $this->assertTrue($submission->signature_confirmed);
 
@@ -138,6 +141,7 @@ class LeaveRequestWorkflowTest extends TestCase
         $this->actingAs($employee)
             ->withHeader('referer', route('employee.leaves'))
             ->post(route('employee.leaves.store'), [
+                'employment_status' => 'Regular',
                 'leave_type' => 'Vacation',
                 'pay_type' => 'Paid',
                 'start_date' => '2026-12-12',

@@ -29,9 +29,8 @@
 </head>
 <body>
     @php
-        $employmentChoice = $leaveRequest->profile_type === 'Intern'
-            ? 'Intern'
-            : $leaveRequest->employment_status;
+        $employmentChoice = $leaveRequest->employment_status
+            ?: ($leaveRequest->profile_type === 'Intern' ? 'Intern' : null);
     @endphp
     <main class="form-page">
         <img class="template" src="{{ $templateImage }}" alt="">
