@@ -41,6 +41,8 @@ class LeaveRequestWorkflowTest extends TestCase
             ->assertSee('Communications Intern')
             ->assertSee('Intern')
             ->assertSee('09171234567')
+            ->assertSee('LEAVE REQUEST FORM')
+            ->assertSee('REASON FOR LEAVE / OVERTIME')
             ->assertSee('New request')
             ->assertSee('My requests')
             ->assertSee('href="'.route('employee.leaves').'"', false);
