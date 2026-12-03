@@ -7,6 +7,7 @@ use App\Models\ContractRecipient;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Intern;
+use App\Models\LeaveRequestSubmission;
 use App\Models\OnboardingRequest;
 use App\Models\Permission;
 use App\Models\Role;
@@ -212,7 +213,38 @@ class AdminController extends Controller
                 $addEvent($intern->internship_end_date, 'end', 'Internship end', $intern->intern_name);
             });
 
-        return $events->sortBy(fn (array $event): string => $event['date'].'-'.($event['kind'] === 'start' ? '0' : '1').'-'.$event['name'])->values();
+        LeaveRequestSubmission::query()
+            ->where('status', 'Approved')
+            ->whereDate('start_date', '<=', $endDate)
+            ->whereDate('end_date', '>=', $startDate)
+            ->get(['employee_name', 'leave_type', 'day_portion', 'start_date', 'end_date'])
+            ->each(function (LeaveRequestSubmission $leaveRequest) use ($events, $rangeStart, $rangeEnd): void {
+                $date = $leaveRequest->start_date->copy();
+                if ($date->lt($rangeStart)) {
+                    $date = $rangeStart->copy();
+                }
+                $lastDate = $leaveRequest->end_date->copy();
+                if ($lastDate->gt($rangeEnd)) {
+                    $lastDate = $rangeEnd->copy();
+                }
+
+                while ($date->lte($lastDate)) {
+                    $events->push([
+                        'date' => $date->toDateString(),
+                        'date_label' => $date->format('M j'),
+                        'event_type' => 'Approved '.$leaveRequest->leave_type.' leave'
+                            .($leaveRequest->day_portion === 'half' ? ' (half day)' : ''),
+                        'kind' => 'leave',
+                        'label' => 'LEAVE',
+                        'name' => $leaveRequest->employee_name,
+                    ]);
+                    $date->addDay();
+                }
+            });
+
+        return $events->sortBy(fn (array $event): string => $event['date'].'-'
+            .($event['kind'] === 'start' ? '0' : ($event['kind'] === 'leave' ? '1' : '2'))
+            .'-'.$event['name'])->values();
     }
 
     public function onboardingPage(): View

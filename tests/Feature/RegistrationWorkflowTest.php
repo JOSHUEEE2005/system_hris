@@ -6,6 +6,7 @@ use App\Models\Department;
 use App\Models\Contract;
 use App\Models\Employee;
 use App\Models\Intern;
+use App\Models\LeaveRequestSubmission;
 use App\Models\OnboardingRequest;
 use App\Models\Role;
 use App\Models\User;
@@ -378,6 +379,80 @@ class RegistrationWorkflowTest extends TestCase
             ->assertDontSee('Nov 2, 2026');
 
         $this->actingAs($hr)->get(route('employee.calendar'))->assertForbidden();
+    }
+
+    public function test_approved_leave_dates_appear_on_employee_and_admin_calendars(): void
+    {
+        $admin = User::create([
+            'name' => 'Calendar Admin',
+            'email' => 'leave-calendar-admin@example.com',
+            'password_hash' => Hash::make('StrongPass123!'),
+            'email_verified_at' => now(),
+            'status' => 'Active',
+        ]);
+        $admin->roles()->attach(Role::where('slug', 'super-admin')->firstOrFail());
+
+        $employee = User::create([
+            'name' => 'Leave Calendar Employee',
+            'email' => 'leave-calendar-employee@example.com',
+            'password_hash' => Hash::make('StrongPass123!'),
+            'email_verified_at' => now(),
+            'status' => 'Active',
+        ]);
+        $employee->roles()->attach(Role::where('slug', 'employee')->firstOrFail());
+
+        $otherEmployee = User::create([
+            'name' => 'Other Leave Calendar Employee',
+            'email' => 'other-leave-calendar-employee@example.com',
+            'password_hash' => Hash::make('StrongPass123!'),
+            'email_verified_at' => now(),
+            'status' => 'Active',
+        ]);
+        $otherEmployee->roles()->attach(Role::where('slug', 'employee')->firstOrFail());
+
+        $createLeave = static function (User $user, string $leaveType, string $status): LeaveRequestSubmission {
+            return LeaveRequestSubmission::create([
+                'user_id' => $user->id,
+                'profile_type' => 'Employee',
+                'employee_name' => $user->name,
+                'leave_type' => $leaveType,
+                'pay_type' => 'Paid',
+                'date_filed' => '2026-11-01',
+                'start_date' => '2026-11-10',
+                'end_date' => '2026-11-11',
+                'number_of_days' => 2,
+                'day_portion' => 'full',
+                'day_allocations' => ['2026-11-10' => 1, '2026-11-11' => 1],
+                'return_date' => '2026-11-12',
+                'reason' => 'Calendar test.',
+                'signature_name' => $user->name,
+                'signature_confirmed' => true,
+                'status' => $status,
+            ]);
+        };
+
+        $createLeave($employee, 'Vacation', 'Approved');
+        $createLeave($employee, 'Sick', 'Submitted');
+        $createLeave($otherEmployee, 'Emergency', 'Approved');
+
+        $this->actingAs($employee)
+            ->get(route('employee.calendar', ['year' => 2026, 'month' => 11]))
+            ->assertOk()
+            ->assertSee('Vacation leave')
+            ->assertSee('Nov 10, 2026')
+            ->assertSee('Nov 11, 2026')
+            ->assertDontSee('Sick leave')
+            ->assertDontSee('Emergency leave');
+
+        $this->actingAs($admin)
+            ->get(route('admin.calendar', ['view' => 'month', 'year' => 2026, 'month' => 11]))
+            ->assertOk()
+            ->assertSee('Approved Vacation leave')
+            ->assertSee('Approved Emergency leave')
+            ->assertSee('Leave Calendar Employee')
+            ->assertSee('Other Leave Calendar Employee')
+            ->assertDontSee('Approved Sick leave')
+            ->assertSee('calendar-date-event leave', false);
     }
 
     public function test_super_admin_can_create_a_linked_employee_profile_with_hr_fields(): void

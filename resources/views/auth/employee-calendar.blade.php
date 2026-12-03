@@ -10,14 +10,14 @@
     <header class="employee-calendar-intro">
         <div>
             <p class="employee-calendar-eyebrow">{{ strtoupper($profileType) }} WORKSPACE</p>
-            <h2>Your contract dates</h2>
-            <p>Only dates from your own employment or internship profile are shown, when HR has assigned you a contract.</p>
+            <h2>Your dates</h2>
+            <p>Your employment or internship dates and approved leave are shown here.</p>
         </div>
         <a href="{{ route('admin.contracts') }}">View my contracts <span aria-hidden="true">&rarr;</span></a>
     </header>
 
     <div class="employee-calendar-layout">
-        <section class="sa-card employee-calendar-card" aria-label="Monthly contract calendar">
+        <section class="sa-card employee-calendar-card" aria-label="Monthly calendar">
             <header class="employee-calendar-month-heading">
                 <h2>{{ $monthStart->format('F Y') }}</h2>
                 <nav aria-label="Month navigation">
@@ -66,7 +66,7 @@
 
         <aside class="sa-card employee-calendar-agenda" aria-labelledby="employee-calendar-agenda-title">
             <p class="employee-calendar-eyebrow">YOUR SCHEDULE</p>
-            <h2 id="employee-calendar-agenda-title">Employment dates</h2>
+            <h2 id="employee-calendar-agenda-title">Your schedule</h2>
             @if ($events->isNotEmpty())
                 <div class="employee-calendar-agenda-list">
                     @foreach ($events as $event)
@@ -80,13 +80,14 @@
                     @endforeach
                 </div>
             @elseif (! $hasAssignedContracts)
-                <p class="employee-calendar-empty">Your dates will appear here after HR assigns you a contract.</p>
+                <p class="employee-calendar-empty">Your dates will appear here after HR assigns you a contract. Approved leave appears here once approved.</p>
             @else
-                <p class="employee-calendar-empty">No employment or internship dates have been added to your profile yet.</p>
+                <p class="employee-calendar-empty">No employment, internship, or approved leave dates for this month.</p>
             @endif
             <div class="employee-calendar-legend" aria-label="Calendar key">
                 <span><i class="start"></i> Start date</span>
                 <span><i class="end"></i> End date</span>
+                <span><i class="leave"></i> Approved leave</span>
             </div>
         </aside>
     </div>
@@ -117,6 +118,7 @@
         .employee-calendar-event{display:block;overflow:hidden;margin-top:3px;border-radius:4px;padding:3px 4px;font-size:8px;font-weight:800;line-height:1.25;text-overflow:ellipsis}
         .employee-calendar-event.start,.employee-calendar-agenda-marker.start{background:#e5f6eb;color:#17633b}
         .employee-calendar-event.end,.employee-calendar-agenda-marker.end{background:#fff1e7;color:#9a4c1b}
+        .employee-calendar-event.leave,.employee-calendar-agenda-marker.leave{background:#e8efff;color:#294c9b}
         .employee-calendar-event>span{display:block;overflow:hidden;font-size:7px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
         .employee-calendar-agenda{padding:15px}
         .employee-calendar-agenda h2{font-size:15px}
@@ -130,7 +132,7 @@
         .employee-calendar-legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px;border-top:1px solid #edf1f4;padding-top:10px;color:#71889a;font-size:9px}
         .employee-calendar-legend span{display:inline-flex;align-items:center;gap:5px}
         .employee-calendar-legend i{width:7px;height:7px;border-radius:50%}
-        .employee-calendar-legend .start{background:#17835d}.employee-calendar-legend .end{background:#d46b2d}
+        .employee-calendar-legend .start{background:#17835d}.employee-calendar-legend .end{background:#d46b2d}.employee-calendar-legend .leave{background:#496fd1}
         @media(max-width:900px){.employee-calendar-layout{grid-template-columns:1fr}}
         @media(max-width:620px){.employee-calendar-intro{align-items:flex-start;flex-direction:column}.employee-calendar-intro>a{align-self:stretch;justify-content:center}.employee-calendar-card{padding:9px}.employee-calendar-grid{grid-template-rows:26px repeat(var(--calendar-week-count),minmax(62px,1fr))}.employee-calendar-day,.employee-calendar-empty{padding:3px}.employee-calendar-event{padding:2px;font-size:7px}.employee-calendar-event>span{font-size:6px}.employee-calendar-weekday{font-size:8px}}
     </style>
