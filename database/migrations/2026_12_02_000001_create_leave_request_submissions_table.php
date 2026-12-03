@@ -10,7 +10,8 @@ return new class extends Migration
     {
         Schema::create('leave_request_submissions', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->integer('user_id');
+            $table->foreign('user_id')->references('id')->on('users')->cascadeOnDelete();
             $table->string('profile_type', 20);
             $table->string('employee_number', 30)->nullable();
             $table->string('employee_name', 255);

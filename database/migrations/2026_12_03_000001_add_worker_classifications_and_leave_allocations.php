@@ -25,7 +25,8 @@ return new class extends Migration
             $table->id();
             $table->date('holiday_date')->unique();
             $table->string('name', 150);
-            $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->integer('created_by')->nullable();
+            $table->foreign('created_by')->references('id')->on('users')->nullOnDelete();
             $table->timestamps();
         });
 
