@@ -130,6 +130,100 @@ class LeaveEntitlementService
         ];
     }
 
+    public function reviewBalanceImpacts(User $user, LeaveRequestSubmission $submission): ?array
+    {
+        $classification = $submission->worker_classification ?? $user->worker_classification;
+        $effectiveDate = $submission->classification_effective_date ?? $user->classification_effective_date;
+        if (! $classification || ! $effectiveDate) {
+            return null;
+        }
+
+        $startDate = Carbon::parse($submission->start_date);
+        $endDate = Carbon::parse($submission->end_date);
+        $allocations = $submission->day_allocations;
+        if (! is_array($allocations) || $allocations === []) {
+            $holidayDates = CompanyHoliday::query()
+                ->whereBetween('holiday_date', [$startDate->toDateString(), $endDate->toDateString()])
+                ->pluck('holiday_date')
+                ->map(fn ($date): string => (string) $date)
+                ->all();
+            $allocations = $this->workingDayAllocations(
+                $startDate->toDateString(),
+                $endDate->toDateString(),
+                $holidayDates,
+                $submission->day_portion ?? 'full',
+            );
+        }
+        if ($allocations === [] && (float) $submission->number_of_days > 0) {
+            $allocations = [$startDate->toDateString() => (float) $submission->number_of_days];
+        }
+
+        $buckets = [];
+        foreach ($allocations as $date => $days) {
+            $period = $this->periodFor(
+                $classification,
+                Carbon::parse($effectiveDate),
+                Carbon::parse($date),
+            );
+            $key = $period['key'];
+            if (! isset($buckets[$key])) {
+                $buckets[$key] = [
+                    'period' => $period,
+                    'requested' => 0.0,
+                ];
+            }
+            $buckets[$key]['requested'] += (float) $days;
+        }
+        if ($buckets === []) {
+            return null;
+        }
+
+        $countsAgainstLimit = in_array($submission->leave_type, self::COUNTED_LEAVE_TYPES, true);
+        $periods = [];
+        $usedTotal = 0.0;
+        $paidBalanceTotal = 0.0;
+        $unpaidBalanceTotal = 0.0;
+        $overByTotal = 0.0;
+
+        foreach ($buckets as $bucket) {
+            $period = $bucket['period'];
+            $usage = $this->usage(
+                $user,
+                $classification,
+                $period['start'],
+                $period['end'],
+                $submission->id,
+            );
+            $unpaidBalance = round($period['entitlement'] - $usage['used'] - $usage['reserved'], 2);
+            $paidBalance = round(
+                $unpaidBalance - ($countsAgainstLimit ? $bucket['requested'] : 0),
+                2,
+            );
+            $overBy = $countsAgainstLimit ? max(0.0, round(-$paidBalance, 2)) : 0.0;
+
+            $usedTotal += $usage['used'];
+            $paidBalanceTotal += max(0.0, $paidBalance);
+            $unpaidBalanceTotal += max(0.0, $unpaidBalance);
+            $overByTotal += $overBy;
+            $periods[] = [
+                'label' => $period['label'],
+                'used' => $usage['used'],
+                'new_balance_with_pay' => max(0.0, $paidBalance),
+                'new_balance_without_pay' => max(0.0, $unpaidBalance),
+                'over_by' => $overBy,
+            ];
+        }
+
+        return [
+            'periods' => $periods,
+            'used' => round($usedTotal, 2),
+            'new_balance_with_pay' => round($paidBalanceTotal, 2),
+            'new_balance_without_pay' => round($unpaidBalanceTotal, 2),
+            'over_limit' => $overByTotal > 0,
+            'over_by' => round($overByTotal, 2),
+        ];
+    }
+
     private function periodFor(string $classification, Carbon $effectiveDate, Carbon $date): array
     {
         if ($date->lt($effectiveDate)) {
@@ -184,14 +278,38 @@ class LeaveEntitlementService
         ];
     }
 
-    private function usage(User $user, string $classification, Carbon $start, Carbon $end): array
+    private function usage(
+        User $user,
+        string $classification,
+        Carbon $start,
+        Carbon $end,
+        ?int $excludeSubmissionId = null,
+    ): array
     {
         $statuses = ['Approved', 'Submitted', 'Under Review'];
         $submissions = LeaveRequestSubmission::query()
             ->where('user_id', $user->id)
             ->whereIn('status', $statuses)
-            ->where('pay_type', 'Paid')
+            ->where(function ($query): void {
+                $query->where(function ($approvedQuery): void {
+                    $approvedQuery->where('status', 'Approved')
+                        ->where(function ($payTypeQuery): void {
+                            $payTypeQuery->where('reviewed_pay_type', 'Paid')
+                                ->orWhere(function ($legacyQuery): void {
+                                    $legacyQuery->whereNull('reviewed_pay_type')
+                                        ->where('pay_type', 'Paid');
+                                });
+                        });
+                })->orWhere(function ($pendingQuery): void {
+                    $pendingQuery->whereIn('status', ['Submitted', 'Under Review'])
+                        ->where('pay_type', 'Paid');
+                });
+            })
             ->whereIn('leave_type', self::COUNTED_LEAVE_TYPES)
+            ->when(
+                $excludeSubmissionId !== null,
+                fn ($query) => $query->where('id', '!=', $excludeSubmissionId),
+            )
             ->where(function ($query) use ($classification): void {
                 $query->where('worker_classification', $classification)
                     ->orWhere(function ($legacyQuery) use ($classification): void {

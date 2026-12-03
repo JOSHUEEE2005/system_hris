@@ -249,7 +249,10 @@
                                         <span class="leave-status-badge {{ strtolower(str_replace(' ', '-', $leaveRequest->status)) }}">{{ $statusLabel }}</span>
                                     </div>
                                     <p>{{ $leaveRequest->start_date->format('M j, Y') }} – {{ $leaveRequest->end_date->format('M j, Y') }} <span>·</span> {{ $leaveRequest->number_of_days }} {{ (float) $leaveRequest->number_of_days === 1.0 ? 'day' : 'days' }}</p>
-                                    <small>Filed {{ $leaveRequest->date_filed->format('M j, Y') }} · {{ $leaveRequest->pay_type }}</small>
+                                    <small>
+                                        Filed {{ $leaveRequest->date_filed->format('M j, Y') }} ·
+                                        {{ $leaveRequest->status === 'Approved' ? 'Final pay type: '.($leaveRequest->reviewed_pay_type ?? $leaveRequest->pay_type) : 'Requested pay type: '.$leaveRequest->pay_type }}
+                                    </small>
                                 </div>
                             </div>
                             <div class="leave-submission-actions">
@@ -269,7 +272,10 @@
                                             <span></span>
                                             <div>
                                                 <strong>{{ $isFinal ? $statusLabel : 'Decision' }}</strong>
-                                                <small>{{ $isFinal ? 'Updated '.($leaveRequest->reviewed_at?->format('M j, Y g:i A') ?? 'by the reviewer') : 'A decision will appear here when available.' }}</small>
+                                                <small>
+                                                    {{ $isFinal ? 'Updated '.($leaveRequest->reviewed_at?->format('M j, Y g:i A') ?? 'by the reviewer') : 'A decision will appear here when available.' }}
+                                                    @if ($isFinal && $leaveRequest->reviewedBy) · Reviewed by {{ $leaveRequest->reviewedBy->name }}@endif
+                                                </small>
                                             </div>
                                         </li>
                                     </ol>

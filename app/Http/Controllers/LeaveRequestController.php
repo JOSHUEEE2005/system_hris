@@ -36,7 +36,11 @@ class LeaveRequestController extends Controller
             'profile' => $profile,
             'balance' => $this->entitlements->currentBalance($user),
             'tab' => $tab,
-            'leaveRequests' => $user->leaveRequestSubmissions()->latest('date_filed')->latest('id')->get(),
+            'leaveRequests' => $user->leaveRequestSubmissions()
+                ->with('reviewedBy')
+                ->latest('date_filed')
+                ->latest('id')
+                ->get(),
             'companyHolidayDates' => CompanyHoliday::query()
                 ->pluck('holiday_date')
                 ->map(fn ($date): string => (string) $date)
@@ -252,11 +256,22 @@ class LeaveRequestController extends Controller
     {
         abort_unless(auth()->user()->hasPermission('leave_requests.view'), 403);
 
+        $leaveRequests = LeaveRequestSubmission::query()
+            ->with(['user', 'reviewedBy'])
+            ->latest('date_filed')
+            ->latest('id')
+            ->paginate(20);
+        $leaveRequests->getCollection()->each(function (LeaveRequestSubmission $submission): void {
+            if (in_array($submission->status, ['Submitted', 'Under Review'], true)) {
+                $submission->setAttribute(
+                    'review_balance_impacts',
+                    $this->entitlements->reviewBalanceImpacts($submission->user, $submission),
+                );
+            }
+        });
+
         return view('admin.leaves', [
-            'leaveRequests' => LeaveRequestSubmission::query()
-                ->latest('date_filed')
-                ->latest('id')
-                ->paginate(20),
+            'leaveRequests' => $leaveRequests,
             'submittedCount' => LeaveRequestSubmission::where('status', 'Submitted')->count(),
             'underReviewCount' => LeaveRequestSubmission::where('status', 'Under Review')->count(),
             'decidedCount' => LeaveRequestSubmission::whereIn('status', ['Approved', 'Disapproved'])->count(),
@@ -268,7 +283,19 @@ class LeaveRequestController extends Controller
 
     public function approve(Request $request, int $leaveRequest): RedirectResponse
     {
-        return $this->decide($request, $leaveRequest, 'Approved', null);
+        abort_unless($request->user()->hasPermission('leave_requests.approve'), 403);
+        $data = $request->validate([
+            'pay_type' => ['required', 'in:Paid,Unpaid'],
+            'review_remarks' => ['nullable', 'string', 'max:3000'],
+        ]);
+
+        return $this->decide(
+            $request,
+            $leaveRequest,
+            'Approved',
+            $data['pay_type'],
+            isset($data['review_remarks']) ? trim($data['review_remarks']) : null,
+        );
     }
 
     public function disapprove(Request $request, int $leaveRequest): RedirectResponse
@@ -277,28 +304,55 @@ class LeaveRequestController extends Controller
             'review_remarks' => ['required', 'string', 'max:3000'],
         ]);
 
-        return $this->decide($request, $leaveRequest, 'Disapproved', trim($data['review_remarks']));
+        return $this->decide(
+            $request,
+            $leaveRequest,
+            'Disapproved',
+            null,
+            trim($data['review_remarks']),
+        );
     }
 
     private function decide(
         Request $request,
         int $leaveRequest,
         string $status,
+        ?string $reviewedPayType,
         ?string $remarks,
     ): RedirectResponse {
         abort_unless($request->user()->hasPermission('leave_requests.approve'), 403);
 
-        DB::transaction(function () use ($request, $leaveRequest, $status, $remarks): void {
+        DB::transaction(function () use ($request, $leaveRequest, $status, $reviewedPayType, $remarks): void {
             $submission = LeaveRequestSubmission::query()
                 ->lockForUpdate()
                 ->findOrFail($leaveRequest);
             abort_unless(in_array($submission->status, ['Submitted', 'Under Review'], true), 409);
+
+            $user = User::query()->lockForUpdate()->findOrFail($submission->user_id);
+            $balanceImpact = $this->entitlements->reviewBalanceImpacts($user, $submission);
+            if ($status === 'Approved' && $reviewedPayType === 'Paid'
+                && in_array($submission->leave_type, ['Vacation', 'Sick'], true)) {
+                if (! $balanceImpact) {
+                    throw ValidationException::withMessages([
+                        'pay_type' => 'A paid leave balance cannot be calculated until the worker classification is set.',
+                    ]);
+                }
+
+                if ($balanceImpact['over_limit']) {
+                    throw ValidationException::withMessages([
+                        'pay_type' => 'Approving this with pay would exceed the available leave allowance by '
+                            .$balanceImpact['over_by'].' days. Choose without pay or disapprove the request.',
+                    ]);
+                }
+            }
 
             $reviewedAt = now();
             $submission->update([
                 'status' => $status,
                 'review_remarks' => $remarks,
                 'reviewed_at' => $reviewedAt,
+                'reviewed_pay_type' => $reviewedPayType,
+                'reviewed_by' => $request->user()->id,
             ]);
             AuditLog::create([
                 'actor_user_id' => $request->user()->id,

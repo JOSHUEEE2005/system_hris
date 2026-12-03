@@ -1231,14 +1231,23 @@ html[data-theme="dark"] .trend-point { fill: #152838; stroke: #91c6d4; }
 .leave-admin-table td small { margin-top: 4px; color: #8093a1; font-size: 9px; }
 .leave-admin-table .leave-admin-detail-row td { border-top: 0; padding-top: 0; color: #748a9a; font-size: 9px; }
 .leave-admin-detail-row span { color: #49687e; }
-.leave-admin-actions { display: grid; min-width: 132px; gap: 7px; }
-.leave-approve-button, .leave-disapprove button { width: 100%; border: 0; border-radius: 6px; padding: 7px 9px; cursor: pointer; font-size: 9px; font-weight: 800; }
+.leave-admin-request-details { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.leave-approve-button, .leave-disapprove-button { border: 0; border-radius: 6px; padding: 7px 10px; cursor: pointer; font-size: 9px; font-weight: 800; }
 .leave-approve-button { background: #e4f4ed; color: #18764d; }
-.leave-disapprove summary { color: #a63d37; cursor: pointer; font-size: 9px; font-weight: 800; }
-.leave-disapprove form { display: grid; gap: 6px; margin-top: 7px; }
-.leave-disapprove label span { display: block; margin-bottom: 4px; color: #71889a; font-size: 8px; }
-.leave-disapprove textarea { width: 100%; min-height: 58px; border: 1px solid #d5e0e7; border-radius: 5px; padding: 6px; color: #31566f; font-size: 9px; }
-.leave-disapprove button { background: #f9e9e7; color: #a63d37; }
+.leave-disapprove-button { background: #f9e9e7; color: #a63d37; }
+.leave-review-form { display: grid; gap: 9px; margin-top: 12px; border: 1px solid #dce6ec; border-radius: 8px; background: #f9fbfc; padding: 11px; }
+.leave-review-form h3 { margin: 0; color: #244e68; font-size: 11px; font-weight: 800; }
+.leave-review-balances { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.leave-review-balances>div { display: grid; gap: 4px; border: 1px solid #e1e9ee; border-radius: 6px; background: #fff; padding: 8px; }
+.leave-review-balances span, .leave-review-fields label>span { color: #71889a; font-size: 8px; font-weight: 700; }
+.leave-review-balances strong { color: #173c56; font-size: 10px; }
+.leave-review-balance-note { margin: -4px 0 0; color: #71889a; font-size: 8px; }
+.leave-review-balance-warning { margin: 0; border-radius: 6px; background: #fff5e8; padding: 7px 9px; color: #925018; font-size: 9px; }
+.leave-review-fields { display: grid; grid-template-columns: minmax(140px, .35fr) minmax(220px, 1fr); gap: 9px; }
+.leave-review-fields label { display: grid; align-content: start; gap: 4px; }
+.leave-review-fields select, .leave-review-fields textarea { width: 100%; border: 1px solid #d5e0e7; border-radius: 5px; background: #fff; padding: 7px; color: #31566f; font: inherit; font-size: 9px; }
+.leave-review-fields textarea { min-height: 55px; resize: vertical; }
+.leave-review-actions { display: flex; justify-content: flex-end; gap: 7px; }
 .leave-admin-empty { min-height: 150px; }
 .leave-admin-empty strong { color: #31566f; font-size: 11px; }
 .leave-admin-note { margin: 13px 0 0; border-radius: 7px; background: #f4f7f9; padding: 9px 11px; color: #71889a; font-size: 9px; line-height: 1.5; }
@@ -1253,6 +1262,8 @@ html[data-theme="dark"] .trend-point { fill: #152838; stroke: #91c6d4; }
     .leave-holiday-form { width: 100%; flex-wrap: wrap; }
     .leave-history-heading { align-items: flex-start; flex-direction: column; }
     .leave-paper-consent { align-items: stretch; flex-direction: column; }
+    .leave-review-balances, .leave-review-fields { grid-template-columns: 1fr; }
+    .leave-review-actions { flex-direction: column; }
     .leave-paper-consent .leave-submit-button { width: 100%; }
     .leave-submission-card { flex-direction: column; }
     .leave-submission-actions { width: 100%; justify-content: space-between; }

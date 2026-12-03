@@ -14,7 +14,7 @@
         <div>
             <p class="leave-eyebrow">REVIEW INBOX</p>
             <h2>Employee leave requests</h2>
-            <p>An authorized HR manager or Super Admin can approve or disapprove each request.</p>
+            <p>Review the balance impact, choose the final pay type, add remarks, then approve or disapprove.</p>
         </div>
         <span class="leave-admin-inbox-mark" aria-hidden="true">♙</span>
     </header>
@@ -103,23 +103,7 @@
                                 @if ($canReviewLeaves)
                                     <td>
                                         @if (in_array($leaveRequest->status, ['Submitted', 'Under Review'], true))
-                                            <div class="leave-admin-actions">
-                                                <form method="POST" action="{{ route('admin.leaves.approve', $leaveRequest->id) }}">
-                                                    @csrf
-                                                    <button class="leave-approve-button" type="submit">Approve</button>
-                                                </form>
-                                                <details class="leave-disapprove">
-                                                    <summary>Disapprove</summary>
-                                                    <form method="POST" action="{{ route('admin.leaves.disapprove', $leaveRequest->id) }}">
-                                                        @csrf
-                                                        <label>
-                                                            <span>Reason for disapproval</span>
-                                                            <textarea name="review_remarks" maxlength="3000" required></textarea>
-                                                        </label>
-                                                        <button type="submit">Confirm disapproval</button>
-                                                    </form>
-                                                </details>
-                                            </div>
+                                            <small>Complete the review below.</small>
                                         @else
                                             <small>Decision recorded</small>
                                         @endif
@@ -128,9 +112,58 @@
                             </tr>
                             <tr class="leave-admin-detail-row">
                                 <td colspan="{{ $canReviewLeaves ? 6 : 5 }}">
-                                    <strong>Reason:</strong> {{ $leaveRequest->reason }}
-                                    <span>· Return date: {{ $leaveRequest->return_date->format('M j, Y') }}</span>
-                                    @if ($leaveRequest->review_remarks)<span>· Reviewer: {{ $leaveRequest->review_remarks }}</span>@endif
+                                    <div class="leave-admin-request-details">
+                                        <span><strong>Employee reason:</strong> {{ $leaveRequest->reason }}</span>
+                                        <span>Return date: {{ $leaveRequest->return_date->format('M j, Y') }}</span>
+                                        @if ($leaveRequest->reviewed_pay_type)
+                                            <span>Final pay type: {{ $leaveRequest->reviewed_pay_type === 'Paid' ? 'With pay' : 'Without pay' }}</span>
+                                        @endif
+                                        @if ($leaveRequest->reviewedBy)
+                                            <span>Reviewed by: {{ $leaveRequest->reviewedBy->name }}</span>
+                                        @endif
+                                        @if ($leaveRequest->review_remarks)
+                                            <span>Reviewer remarks: {{ $leaveRequest->review_remarks }}</span>
+                                        @endif
+                                    </div>
+                                    @if ($canReviewLeaves && in_array($leaveRequest->status, ['Submitted', 'Under Review'], true))
+                                        @php($balanceImpact = $leaveRequest->review_balance_impacts)
+                                        <form class="leave-review-form" method="POST" action="{{ route('admin.leaves.approve', $leaveRequest->id) }}">
+                                            @csrf
+                                            <h3>Immediate superior review</h3>
+                                            @if ($balanceImpact)
+                                                <div class="leave-review-balances" aria-label="Calculated leave balance">
+                                                    <div><span>Used leave</span><strong>{{ number_format($balanceImpact['used'], 2) }} days</strong></div>
+                                                    <div><span>New balance · with pay</span><strong>{{ number_format($balanceImpact['new_balance_with_pay'], 2) }} days</strong></div>
+                                                    <div><span>New balance · without pay</span><strong>{{ number_format($balanceImpact['new_balance_without_pay'], 2) }} days</strong></div>
+                                                </div>
+                                                <p class="leave-review-balance-note">
+                                                    Shared Sick/Vacation allowance, calculated across {{ collect($balanceImpact['periods'])->pluck('label')->unique()->implode(', ') }}.
+                                                </p>
+                                                @if ($balanceImpact['over_limit'])
+                                                    <p class="leave-review-balance-warning">With pay would exceed the allowance by {{ number_format($balanceImpact['over_by'], 2) }} days. Choose without pay or disapprove.</p>
+                                                @endif
+                                            @else
+                                                <p class="leave-review-balance-warning">A balance cannot be calculated because this employee has no active leave classification.</p>
+                                            @endif
+                                            <div class="leave-review-fields">
+                                                <label>
+                                                    <span>Final pay type</span>
+                                                    <select name="pay_type" required>
+                                                        <option value="Paid" @selected(old('pay_type', $leaveRequest->pay_type) === 'Paid')>With pay</option>
+                                                        <option value="Unpaid" @selected(old('pay_type', $leaveRequest->pay_type) === 'Unpaid')>Without pay</option>
+                                                    </select>
+                                                </label>
+                                                <label>
+                                                    <span>Remarks</span>
+                                                    <textarea name="review_remarks" maxlength="3000">{{ old('review_remarks') }}</textarea>
+                                                </label>
+                                            </div>
+                                            <div class="leave-review-actions">
+                                                <button class="leave-approve-button" type="submit">Approve</button>
+                                                <button class="leave-disapprove-button" type="submit" formaction="{{ route('admin.leaves.disapprove', $leaveRequest->id) }}">Disapprove</button>
+                                            </div>
+                                        </form>
+                                    @endif
                                 </td>
                             </tr>
                         @endforeach
@@ -141,6 +174,6 @@
                 <div class="leave-admin-pagination">{{ $leaveRequests->links() }}</div>
             @endif
         @endif
-        <p class="leave-admin-note">Pending paid Vacation and Sick requests reserve leave days. Disapproved requests release those days back to the employee.</p>
+        <p class="leave-admin-note">Paid Vacation and Sick share the worker’s leave allowance. Requests reserve days while pending; approved requests marked without pay and disapproved requests do not consume that allowance.</p>
     </section>
 </x-admin-layout>

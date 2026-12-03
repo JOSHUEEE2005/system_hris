@@ -34,6 +34,8 @@ class LeaveRequestSubmission extends Model
         'status',
         'review_remarks',
         'reviewed_at',
+        'reviewed_pay_type',
+        'reviewed_by',
     ];
 
     protected $casts = [
@@ -50,5 +52,10 @@ class LeaveRequestSubmission extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function reviewedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
     }
 }

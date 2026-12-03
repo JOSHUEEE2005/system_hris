@@ -177,7 +177,8 @@ class LeaveRequestWorkflowTest extends TestCase
         $approvedRequest = $createPendingRequest('2026-01-05', 'Vacation');
         $disapprovedRequest = $createPendingRequest('2026-01-06', 'Sick');
 
-        $this->actingAs($hrManager)->post(route('admin.leaves.approve', $approvedRequest->id))
+        $this->actingAs($hrManager)
+            ->post(route('admin.leaves.approve', $approvedRequest->id), ['pay_type' => 'Paid'])
             ->assertRedirect()
             ->assertSessionHas('status', 'Leave request approved.');
         $this->actingAs($superAdmin)
@@ -212,6 +213,96 @@ class LeaveRequestWorkflowTest extends TestCase
             ->assertOk()
             ->assertSee('Disapproved')
             ->assertSee('Please reschedule due to staffing.');
+    }
+
+    public function test_reviewer_can_change_pay_type_but_paid_approval_cannot_exceed_the_allowance(): void
+    {
+        $hrManager = $this->createUser('HR Manager', 'hr@example.com', 'hr-manager');
+        $employee = $this->createUser('Taylor Intern', 'taylor@example.com', 'employee', [
+            'worker_classification' => 'Intern',
+            'classification_effective_date' => '2026-01-01',
+        ]);
+        LeaveRequestSubmission::create([
+            'user_id' => $employee->id,
+            'profile_type' => 'Intern',
+            'employee_name' => 'Taylor Intern',
+            'worker_classification' => 'Intern',
+            'classification_effective_date' => '2026-01-01',
+            'leave_type' => 'Vacation',
+            'pay_type' => 'Paid',
+            'date_filed' => '2026-01-01',
+            'start_date' => '2026-01-05',
+            'end_date' => '2026-01-06',
+            'number_of_days' => 2,
+            'day_allocations' => ['2026-01-05' => 1, '2026-01-06' => 1],
+            'return_date' => '2026-01-07',
+            'reason' => 'Previously approved leave.',
+            'signature_name' => 'Taylor Intern',
+            'signature_confirmed' => true,
+            'status' => 'Approved',
+            'reviewed_pay_type' => 'Paid',
+            'reviewed_by' => $hrManager->id,
+            'reviewed_at' => now(),
+        ]);
+        $pendingRequest = LeaveRequestSubmission::create([
+            'user_id' => $employee->id,
+            'profile_type' => 'Intern',
+            'employee_name' => 'Taylor Intern',
+            'worker_classification' => 'Intern',
+            'classification_effective_date' => '2026-01-01',
+            'leave_type' => 'Sick',
+            'pay_type' => 'Paid',
+            'date_filed' => '2026-01-01',
+            'start_date' => '2026-01-08',
+            'end_date' => '2026-01-08',
+            'number_of_days' => 1,
+            'day_allocations' => ['2026-01-08' => 1],
+            'return_date' => '2026-01-09',
+            'reason' => 'Pending leave.',
+            'signature_name' => 'Taylor Intern',
+            'signature_confirmed' => true,
+            'status' => 'Submitted',
+        ]);
+
+        $this->actingAs($hrManager)
+            ->get(route('admin.leaves'))
+            ->assertOk()
+            ->assertSee('Used leave')
+            ->assertSee('New balance · with pay')
+            ->assertSee('2.00 days')
+            ->assertSee('exceed the allowance by 1.00 days');
+
+        $this->actingAs($hrManager)
+            ->post(route('admin.leaves.approve', $pendingRequest->id), ['pay_type' => 'Paid'])
+            ->assertSessionHasErrors('pay_type');
+        $this->assertSame('Submitted', $pendingRequest->fresh()->status);
+
+        $this->actingAs($hrManager)
+            ->post(route('admin.leaves.approve', $pendingRequest->id), [
+                'pay_type' => 'Unpaid',
+                'review_remarks' => 'Approved without pay.',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('status', 'Leave request approved.');
+
+        $pendingRequest->refresh();
+        $this->assertSame('Approved', $pendingRequest->status);
+        $this->assertSame('Paid', $pendingRequest->pay_type);
+        $this->assertSame('Unpaid', $pendingRequest->reviewed_pay_type);
+        $this->assertSame('Approved without pay.', $pendingRequest->review_remarks);
+        $this->assertSame($hrManager->id, $pendingRequest->reviewed_by);
+
+        $balance = app(\App\Services\LeaveEntitlementService::class)
+            ->currentBalance($employee, Carbon::parse('2026-01-10'));
+        $this->assertSame(2.0, $balance['used']);
+        $this->assertSame(0.0, $balance['reserved']);
+        $this->assertSame(0.0, $balance['remaining']);
+
+        $this->actingAs($employee)->get(route('employee.leaves', ['tab' => 'history']))
+            ->assertOk()
+            ->assertSee('Final pay type: Unpaid')
+            ->assertSee('Reviewed by HR Manager')
+            ->assertSee('Approved without pay.');
     }
 
     public function test_employee_cannot_decide_leave_requests(): void
