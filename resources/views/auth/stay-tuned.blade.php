@@ -117,25 +117,75 @@
             @endif
         </section>
 
-        <aside class="sa-card employee-status-guide" aria-labelledby="employee-status-guide-title">
-            <p class="employee-dashboard-eyebrow">STATUS GUIDE</p>
-            <h2 id="employee-status-guide-title">Know what comes next</h2>
-            <p class="employee-status-guide-intro">Each label shows where a contract is in the process.</p>
-            <ul class="employee-status-guide-list">
-                <li>
-                    <span class="employee-status-dot action" aria-hidden="true"></span>
-                    <div><strong>Needs your action</strong><p>Open the contract to review it, upload a completed file, or respond to feedback.</p></div>
-                </li>
-                <li>
-                    <span class="employee-status-dot review" aria-hidden="true"></span>
-                    <div><strong>With HR for review</strong><p>Your submitted file is with HR. The status will update when it has been reviewed.</p></div>
-                </li>
-                <li>
-                    <span class="employee-status-dot complete" aria-hidden="true"></span>
-                    <div><strong>Complete</strong><p>You opened a final copy or HR approved your returned contract.</p></div>
-                </li>
-            </ul>
-            <a class="employee-status-guide-link" href="{{ route('admin.contracts') }}">View all contracts</a>
+        <aside class="sa-card employee-action-center" aria-labelledby="employee-action-center-title">
+            <header class="employee-action-center-header">
+                <div>
+                    <p class="employee-dashboard-eyebrow">PRIORITY QUEUE</p>
+                    <h2 id="employee-action-center-title">Action center</h2>
+                </div>
+                @if ($needsAction > 0)
+                    <span class="employee-action-count">{{ $needsAction }} {{ $needsAction === 1 ? 'item' : 'items' }}</span>
+                @endif
+            </header>
+
+            @if ($needsAction > 0 && $actionContracts->isNotEmpty())
+                <p class="employee-action-center-intro">Start with these contracts that need your attention.</p>
+                <div class="employee-action-list">
+                    @foreach ($actionContracts as $contract)
+                        <button
+                            class="employee-action-item"
+                            type="button"
+                            data-employee-home-contract-open
+                            aria-haspopup="dialog"
+                            aria-controls="employee-contract-dialog-{{ $contract['id'] }}"
+                            aria-expanded="false"
+                        >
+                            <span class="employee-action-item-copy">
+                                <strong>{{ $contract['title'] }}</strong>
+                                <small>{{ $contract['status'] }}@if ($contract['date']) · {{ $contract['date'] }}@endif</small>
+                            </span>
+                            <span class="employee-action-item-arrow" aria-hidden="true">&rarr;</span>
+                        </button>
+                    @endforeach
+                </div>
+                @if ($needsAction > $actionContracts->count())
+                    <p class="employee-action-more">There may be older items needing attention. View all contracts for the complete list.</p>
+                @endif
+            @elseif ($needsAction > 0)
+                <p class="employee-action-center-message">You have {{ $needsAction }} {{ $needsAction === 1 ? 'contract' : 'contracts' }} to review. Open your contract list to see the next steps.</p>
+            @elseif ($awaitingHrReview > 0 && $reviewContracts->isNotEmpty())
+                <p class="employee-action-center-intro">Your submitted files are with HR. You can open a contract to review its details.</p>
+                <div class="employee-action-list">
+                    @foreach ($reviewContracts as $contract)
+                        <button
+                            class="employee-action-item"
+                            type="button"
+                            data-employee-home-contract-open
+                            aria-haspopup="dialog"
+                            aria-controls="employee-contract-dialog-{{ $contract['id'] }}"
+                            aria-expanded="false"
+                        >
+                            <span class="employee-action-item-copy">
+                                <strong>{{ $contract['title'] }}</strong>
+                                <small>Waiting for HR{{ $contract['date'] ? ' · '.$contract['date'] : '' }}</small>
+                            </span>
+                            <span class="employee-action-item-arrow" aria-hidden="true">&rarr;</span>
+                        </button>
+                    @endforeach
+                </div>
+                @if ($awaitingHrReview > $reviewContracts->count())
+                    <p class="employee-action-more">{{ $awaitingHrReview }} contracts are currently with HR.</p>
+                @endif
+            @elseif ($totalContracts > 0)
+                <div class="employee-action-clear">
+                    <span aria-hidden="true">✓</span>
+                    <div><strong>You’re all caught up</strong><p>Your assigned contracts are complete. New documents from HR will appear here.</p></div>
+                </div>
+            @else
+                <p class="employee-action-center-message">When HR shares a contract, it will appear here with its status and next steps.</p>
+            @endif
+
+            <a class="employee-action-center-link" href="{{ route('admin.contracts') }}">View all contracts <span aria-hidden="true">&rarr;</span></a>
         </aside>
     </div>
 
@@ -266,16 +316,26 @@
         .employee-next-step-link:hover{text-decoration:underline}
         .employee-dashboard-lower{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(250px,.82fr);align-items:stretch;gap:12px}
         .employee-contracts-card{padding:13px 15px}
-        .employee-status-guide{display:flex;min-width:0;flex-direction:column;padding:14px}
-        .employee-status-guide h2{margin:0;color:#142c4e;font-family:Manrope,sans-serif;font-size:15px;letter-spacing:-.02em}
-        .employee-status-guide-intro{margin:4px 0 0;color:#71889a;font-size:10px;line-height:1.45}
-        .employee-status-guide-list{display:grid;gap:0;margin:10px 0 0;padding:0;list-style:none}
-        .employee-status-guide-list li{display:grid;grid-template-columns:8px minmax(0,1fr);align-items:start;gap:8px;border-top:1px solid #edf1f4;padding:9px 0}
-        .employee-status-guide-list .employee-status-dot{margin-top:3px}
-        .employee-status-guide-list strong{color:#173c56;font-size:10px}
-        .employee-status-guide-list p{margin:3px 0 0;color:#71889a;font-size:9px;line-height:1.45}
-        .employee-status-guide-link{display:inline-flex;align-items:center;margin-top:auto;padding-top:8px;color:#07558a;font-size:10px;font-weight:800}
-        .employee-status-guide-link:hover{text-decoration:underline}
+        .employee-action-center{display:flex;min-width:0;flex-direction:column;padding:14px}
+        .employee-action-center-header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+        .employee-action-center h2{margin:0;color:#142c4e;font-family:Manrope,sans-serif;font-size:15px;letter-spacing:-.02em}
+        .employee-action-count{flex:none;border-radius:999px;background:#fff5df;padding:4px 8px;color:#805d10;font-size:9px;font-weight:800}
+        .employee-action-center-intro,.employee-action-center-message{margin:6px 0 0;color:#71889a;font-size:10px;line-height:1.5}
+        .employee-action-list{display:grid;gap:7px;margin-top:10px}
+        .employee-action-item{display:flex;width:100%;min-width:0;align-items:center;justify-content:space-between;gap:10px;border:1px solid #e5ebef;border-radius:8px;background:#f9fbfc;padding:9px 10px;color:inherit;cursor:pointer;font:inherit;text-align:left;transition:border-color .15s ease,background .15s ease}
+        .employee-action-item:hover{border-color:#b9cbd8;background:#f1f7fa}
+        .employee-action-item:focus-visible{outline:3px solid #0d5b88;outline-offset:2px}
+        .employee-action-item-copy{display:grid;min-width:0;gap:4px}
+        .employee-action-item-copy strong{overflow:hidden;color:#173c56;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+        .employee-action-item-copy small{color:#71889a;font-size:9px}
+        .employee-action-item-arrow{flex:none;color:#07558a;font-size:14px;font-weight:800}
+        .employee-action-more{margin:7px 0 0;color:#71889a;font-size:9px;line-height:1.45}
+        .employee-action-clear{display:flex;align-items:flex-start;gap:9px;margin-top:12px;border:1px solid #d5ebdf;border-radius:9px;background:#f3faf6;padding:11px}
+        .employee-action-clear>span{display:grid;width:20px;height:20px;flex:none;place-items:center;border-radius:50%;background:#17835d;color:#fff;font-size:12px;font-weight:800}
+        .employee-action-clear strong{color:#17633b;font-size:10px}
+        .employee-action-clear p{margin:3px 0 0;color:#5d7d6a;font-size:9px;line-height:1.45}
+        .employee-action-center-link{display:inline-flex;align-items:center;gap:5px;margin-top:auto;padding-top:12px;color:#07558a;font-size:10px;font-weight:800}
+        .employee-action-center-link:hover{text-decoration:underline}
         .employee-contracts-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:9px}
         .employee-contracts-header .employee-dashboard-eyebrow{margin-bottom:2px}.employee-contracts-header>span{color:#71889a;font-size:10px}
         .employee-contract-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -320,6 +380,6 @@
         @media(max-width:850px){.employee-dashboard-overview,.employee-dashboard-lower{grid-template-columns:1fr}.employee-next-step{border-top:1px solid #e5ebef;border-left:0;padding:12px 0 0}}
         @media(max-width:760px){.employee-contract-dialog{width:calc(100vw - 18px);height:calc(100vh - 18px);max-height:calc(100vh - 18px);border-radius:11px}.employee-contract-modal-layout{grid-template-columns:1fr;overflow-y:auto}.employee-contract-preview-pane{height:42vh;min-height:260px;border-right:0;border-bottom:1px solid #e0e8ed}.employee-contract-modal-details{overflow:visible}}
         @media(max-width:640px){.sa-head{min-height:0;padding-top:11px;padding-bottom:11px}.employee-dashboard-heading{align-items:flex-start;flex-direction:column;gap:10px}.employee-profile-summary{width:100%}.employee-dashboard-overview,.employee-contracts-card{padding:12px}.employee-progress-stats{grid-template-columns:1fr;gap:8px}.employee-contract-list{grid-template-columns:1fr}.employee-contract-dialog .contract-modal-header{gap:10px;padding:12px}.employee-contract-dialog .contract-modal-header h2{font-size:16px}.employee-contract-modal-details{padding:12px}}
-        @media(prefers-reduced-motion:reduce){.employee-progress-track span{transition:none}}
+        @media(prefers-reduced-motion:reduce){.employee-progress-track span{transition:none}.employee-action-item{transition:none}}
     </style>
 </x-admin-layout>

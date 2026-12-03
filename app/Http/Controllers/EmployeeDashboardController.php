@@ -88,6 +88,14 @@ class EmployeeDashboardController extends Controller
                 'feedback' => $assignment->status === 'Changes Requested' ? $assignment->review_feedback : null,
             ];
         })->values();
+        $actionContracts = $recentContracts
+            ->whereIn('status_class', ['action', 'revision'])
+            ->take(3)
+            ->values();
+        $reviewContracts = $recentContracts
+            ->where('status_class', 'review')
+            ->take(3)
+            ->values();
 
         return view('auth.stay-tuned', [
             'profileType' => $user->intern || $user->employee?->employment_type === 'Internship' ? 'Intern' : 'Employee',
@@ -100,6 +108,8 @@ class EmployeeDashboardController extends Controller
             'needsAction' => $needsAction,
             'progressPercent' => $progressPercent,
             'recentContracts' => $recentContracts,
+            'actionContracts' => $actionContracts,
+            'reviewContracts' => $reviewContracts,
         ]);
     }
 }
