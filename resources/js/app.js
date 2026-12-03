@@ -1,4 +1,5 @@
 import './bootstrap';
+import './form-feedback';
 
 const adminSidebar = document.querySelector('.sa-side');
 

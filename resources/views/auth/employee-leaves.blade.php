@@ -19,12 +19,22 @@
     </nav>
 
     @if ($tab === 'file')
-        @php
-            $employmentChoice = $profile['profile_type'] === 'Intern'
-                ? 'Intern'
-                : $profile['employment_status'];
-        @endphp
-        <form method="POST" action="{{ route('employee.leaves.store') }}" class="leave-paper-form">
+        @if (! $profile['classification'] || ! $profile['classification_effective_date'])
+            <div class="leave-form-errors" role="status">
+                HR must set your worker classification and effective date before you can submit a leave request.
+            </div>
+        @else
+        <section class="leave-entitlement-card" aria-label="Available paid leave">
+            <div><span>PAID VACATION &amp; SICK LEAVE</span><strong>{{ number_format($balance['remaining'], 2) }} <small>days remaining</small></strong></div>
+            <p>
+                {{ $profile['classification'] }} allowance: {{ number_format($balance['entitlement'], 2) }} days for {{ $balance['period_label'] }}.
+                {{ number_format($balance['used'], 2) }} approved days used and {{ number_format($balance['reserved'], 2) }} days reserved by pending requests.
+                @if ($balance['expired'])
+                    This allowance period has ended.
+                @endif
+            </p>
+        </section>
+        <form method="POST" action="{{ route('employee.leaves.store') }}" class="leave-paper-form" data-preview-url="{{ route('employee.leaves.preview') }}">
             @csrf
 
             @if ($errors->any())
@@ -48,22 +58,12 @@
                     <span class="leave-paper-value" style="left:19.85%;top:13.85%;width:47.05%">{{ $profile['designation'] }}</span>
                     <span class="leave-paper-value" style="left:19.85%;top:16.2%;width:47.05%">{{ $profile['department'] }}</span>
 
-                    <label class="leave-paper-option" style="left:21.2%;top:18.55%;width:12.5%;height:2.22%">
-                        <input type="radio" name="employment_status" value="Regular" aria-label="Regular employment status" @checked(old('employment_status', $employmentChoice) === 'Regular') required>
-                        <span aria-hidden="true"></span>
-                    </label>
-                    <label class="leave-paper-option" style="left:35.1%;top:18.55%;width:14.8%;height:2.22%">
-                        <input type="radio" name="employment_status" value="Probationary" aria-label="Probationary employment status" @checked(old('employment_status', $employmentChoice) === 'Probationary') required>
-                        <span aria-hidden="true"></span>
-                    </label>
-                    <label class="leave-paper-option" style="left:50.7%;top:18.55%;width:12.8%;height:2.22%">
-                        <input type="radio" name="employment_status" value="Consultant" aria-label="Consultant employment status" @checked(old('employment_status', $employmentChoice) === 'Consultant') required>
-                        <span aria-hidden="true"></span>
-                    </label>
-                    <label class="leave-paper-option" style="left:64.7%;top:18.55%;width:13.3%;height:2.22%">
-                        <input type="radio" name="employment_status" value="Intern" aria-label="Intern employment status" @checked(old('employment_status', $employmentChoice) === 'Intern') required>
-                        <span aria-hidden="true"></span>
-                    </label>
+                    @php
+                        $employmentMarks = ['Regular' => 22.1, 'Probationary' => 36, 'Consultant' => 51.6, 'Intern' => 65.6];
+                    @endphp
+                    @if (isset($employmentMarks[$profile['classification']]))
+                        <span class="leave-paper-mark" style="left:{{ $employmentMarks[$profile['classification']] }}%;top:18.55%" aria-label="{{ $profile['classification'] }} classification">X</span>
+                    @endif
 
                     <label class="leave-paper-option" style="left:19.8%;top:21.35%;width:13.2%;height:2.22%">
                         <input type="radio" name="pay_type" value="Paid" aria-label="Paid" @checked(old('pay_type') === 'Paid') required>
@@ -89,7 +89,7 @@
                     <input class="leave-paper-control" style="left:19.85%;top:26.8%;width:17.2%;height:1.5%" type="date" name="start_date" aria-label="First day of leave" value="{{ old('start_date') }}" required>
                     <span class="leave-paper-separator" style="left:37.2%;top:26.8%">–</span>
                     <input class="leave-paper-control" style="left:39.2%;top:26.8%;width:16.8%;height:1.5%" type="date" name="end_date" aria-label="Last day of leave" value="{{ old('end_date') }}" required>
-                    <input class="leave-paper-control" style="left:66.9%;top:26.8%;width:30.6%;height:1.5%" type="number" name="number_of_days" min="0.01" max="365" step="0.01" inputmode="decimal" aria-label="Number of days" value="{{ old('number_of_days') }}" required>
+                    <input class="leave-paper-control" style="left:66.9%;top:26.8%;width:30.6%;height:1.5%" type="text" id="leave-number-of-days" aria-label="Calculated number of working days" value="—" readonly>
                     <input class="leave-paper-control" style="left:19.85%;top:29.1%;width:36.3%;height:1.5%" type="date" name="return_date" aria-label="Return date" value="{{ old('return_date') }}" required>
 
                     <span class="leave-paper-patch" style="left:2.4%;top:33.45%;width:11%;height:1.8%" aria-hidden="true"></span>
@@ -104,6 +104,20 @@
                 </div>
             </div>
 
+            <div class="leave-request-options">
+                <label for="leave-day-portion">Request duration</label>
+                <select id="leave-day-portion" name="day_portion">
+                    <option value="full" @selected(old('day_portion', 'full') === 'full')>Full day</option>
+                    <option value="half" @selected(old('day_portion') === 'half')>Half day (single date)</option>
+                </select>
+                <p id="leave-calculation-status" aria-live="polite">Working days exclude weekends and company holidays.</p>
+                <p>Return date is the next working day after your leave, excluding weekends and company holidays.</p>
+            </div>
+            <div id="leave-limit-warning" class="leave-limit-warning" role="alert" hidden>
+                <strong>This request exceeds your remaining paid leave allowance and cannot be submitted.</strong>
+                <p data-warning-copy></p>
+            </div>
+
             <div class="leave-paper-consent">
                 <label>
                     <input type="checkbox" name="signature_confirmed" value="1" @checked(old('signature_confirmed')) required>
@@ -112,6 +126,89 @@
                 <button class="leave-submit-button" type="submit">Submit leave request</button>
             </div>
         </form>
+        <script>
+            (() => {
+                const form = document.querySelector('.leave-paper-form');
+                if (!form) return;
+
+                const startDate = form.elements.namedItem('start_date');
+                const endDate = form.elements.namedItem('end_date');
+                const returnDate = form.elements.namedItem('return_date');
+                const dayPortion = form.elements.namedItem('day_portion');
+                const dayCount = document.getElementById('leave-number-of-days');
+                const status = document.getElementById('leave-calculation-status');
+                const warning = document.getElementById('leave-limit-warning');
+                const warningCopy = warning.querySelector('[data-warning-copy]');
+                const submitButton = form.querySelector('button[type="submit"]');
+                const companyHolidays = new Set(@json($companyHolidayDates));
+                let requestController;
+                let requestVersion = 0;
+
+                const updateReturnDate = () => {
+                    if (!endDate.value) return;
+                    const date = new Date(`${endDate.value}T12:00:00`);
+                    const formatDate = (value) => `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
+                    date.setDate(date.getDate() + 1);
+                    while (date.getDay() === 0 || date.getDay() === 6 || companyHolidays.has(formatDate(date))) {
+                        date.setDate(date.getDate() + 1);
+                    }
+                    returnDate.value = formatDate(date);
+                };
+
+                const updatePreview = async () => {
+                    if (!startDate.value || !endDate.value) return;
+                    requestController?.abort();
+                    requestController = new AbortController();
+                    const version = ++requestVersion;
+                    const query = new URLSearchParams({
+                        start_date: startDate.value,
+                        end_date: endDate.value,
+                        day_portion: dayPortion.value,
+                        leave_type: form.querySelector('input[name="leave_type"]:checked')?.value || '',
+                        pay_type: form.querySelector('input[name="pay_type"]:checked')?.value || '',
+                    });
+
+                    try {
+                        const response = await fetch(`${form.dataset.previewUrl}?${query}`, {
+                            headers: { Accept: 'application/json' },
+                            signal: requestController.signal,
+                        });
+                        const result = await response.json();
+                        if (version !== requestVersion) return;
+                        if (!response.ok) throw new Error(result.message || 'Could not calculate the selected dates.');
+
+                        dayCount.value = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(result.days);
+                        status.textContent = `${result.days} working day${result.days === 1 ? '' : 's'}; weekends and company holidays are excluded.`;
+                        warning.hidden = !result.over_limit;
+                        submitButton.disabled = result.over_limit;
+                        if (result.over_limit) {
+                            const periods = result.breakdown
+                                .map((period) => `${period.period_label}: ${period.requested} requested, ${period.remaining} available after approved and pending requests`)
+                                .join('; ');
+                            warningCopy.textContent = `You are requesting ${result.over_by} day${result.over_by === 1 ? '' : 's'} beyond your limit. ${periods}`;
+                        }
+                    } catch (error) {
+                        if (error.name === 'AbortError') return;
+                        if (version !== requestVersion) return;
+                        dayCount.value = '—';
+                        status.textContent = error.message;
+                        warning.hidden = true;
+                        submitButton.disabled = false;
+                    }
+                };
+
+                [startDate, dayPortion].forEach((field) => field.addEventListener('change', updatePreview));
+                endDate.addEventListener('change', () => {
+                    updateReturnDate();
+                    updatePreview();
+                });
+                form.querySelectorAll('input[name="leave_type"], input[name="pay_type"]')
+                    .forEach((field) => field.addEventListener('change', updatePreview));
+                updateReturnDate();
+                updatePreview();
+            })();
+        </script>
+        @endif
     @else
         <section class="leave-history-section" aria-labelledby="leave-history-title">
             <header class="leave-history-heading">

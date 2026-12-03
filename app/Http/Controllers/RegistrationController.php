@@ -65,7 +65,14 @@ class RegistrationController extends Controller
         $email = strtolower(trim($validated['email']));
         if (User::where('email', $email)->exists()) {
             return back()->withErrors(['email' => 'An account with this email already exists.'])
-                ->withInput($request->only('name', 'email', 'contact_number', 'account_type', 'department'));
+                ->withInput($request->only(
+                    'name',
+                    'email',
+                    'contact_number',
+                    'account_type',
+                    'department',
+                    '_validation_scope',
+                ));
         }
 
         $accountType = $validated['account_type'];
@@ -91,13 +98,18 @@ class RegistrationController extends Controller
                 $departmentRecord = Department::firstOrCreate(['department_name' => $department]);
                 $user->update(['department_id' => $departmentRecord->id]);
                 if ($department === 'Interns') {
+                    $effectiveDate = now()->toDateString();
                     Intern::create([
                         'intern_no' => 'REG-'.str_pad((string) $user->id, 6, '0', STR_PAD_LEFT),
                         'intern_name' => trim($validated['name']),
                         'email' => $email,
-                        'internship_start_date' => now()->toDateString(),
+                        'internship_start_date' => $effectiveDate,
                         'internship_status' => 'Active',
                         'user_id' => $user->id,
+                    ]);
+                    $user->update([
+                        'worker_classification' => 'Intern',
+                        'classification_effective_date' => $effectiveDate,
                     ]);
                 } else {
                     $employee = Employee::create([

@@ -135,7 +135,7 @@
         || $viewer->hasPermission('onboarding.review')
         || $viewer->hasPermission('audit.view');
 @endphp
-<body class="sa-shell">
+<body class="sa-shell" data-validation-scope="{{ old('_validation_scope') }}">
     <nav class="sa-side" aria-label="{{ $canAccessAdminHome ? 'Administration' : 'Employee' }} navigation">
         <a class="sa-brand" href="{{ $canAccessAdminHome ? route('admin.dashboard') : route('stay-tuned') }}" aria-label="GPCCI HRIS home">
             <img class="sa-logo" src="{{ asset('images/gpcci-ahk-logo.png') }}" alt="AHK">
@@ -227,5 +227,6 @@
             <main class="sa-main">{{ $slot }}</main>
         </div>
     </div>
+    <script id="form-validation-errors" type="application/json">@json($errors->messages())</script>
 </body>
 </html>

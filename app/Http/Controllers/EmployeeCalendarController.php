@@ -34,10 +34,12 @@ class EmployeeCalendarController extends Controller
 
         $employee = $user->employee;
         $intern = $user->intern;
-        $profileType = $intern || $employee?->employment_type === 'Internship' ? 'Intern' : 'Employee';
+        $profileType = $user->worker_classification
+            ? ($user->worker_classification === 'Intern' ? 'Intern' : 'Employee')
+            : ($intern || $employee?->employment_type === 'Internship' ? 'Intern' : 'Employee');
         $startDate = $profileType === 'Intern'
             ? ($intern?->internship_start_date ?? $employee?->hire_date)
-            : $employee?->hire_date;
+            : ($employee?->hire_date ?? $user->classification_effective_date);
         $endDate = $profileType === 'Intern'
             ? ($intern?->internship_end_date ?? $employee?->last_date)
             : $employee?->last_date;

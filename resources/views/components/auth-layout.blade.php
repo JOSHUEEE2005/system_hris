@@ -7,7 +7,7 @@
     <title>{{ $title }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="auth-page">
+<body class="auth-page" data-validation-scope="{{ old('_validation_scope') }}">
     <main class="auth-shell">
         <a class="auth-back-link" href="{{ route('home') }}">← GPCCI HRIS</a>
         <section class="auth-card">
@@ -26,5 +26,6 @@
             {{ $slot }}
         </section>
     </main>
+    <script id="form-validation-errors" type="application/json">@json($errors->messages())</script>
 </body>
 </html>

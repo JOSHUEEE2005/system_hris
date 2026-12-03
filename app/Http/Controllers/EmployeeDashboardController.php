@@ -98,7 +98,9 @@ class EmployeeDashboardController extends Controller
             ->values();
 
         return view('auth.stay-tuned', [
-            'profileType' => $user->intern || $user->employee?->employment_type === 'Internship' ? 'Intern' : 'Employee',
+            'profileType' => $user->worker_classification
+                ? ($user->worker_classification === 'Intern' ? 'Intern' : 'Employee')
+                : ($user->intern || $user->employee?->employment_type === 'Internship' ? 'Intern' : 'Employee'),
             'departmentName' => $user->department?->department_name
                 ?? $user->employee?->department?->department_name
                 ?? $user->intern?->department?->department_name,

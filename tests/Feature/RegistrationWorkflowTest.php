@@ -70,8 +70,16 @@ class RegistrationWorkflowTest extends TestCase
             'email' => 'PERSON@example.com',
             'password' => 'StrongPass123!',
             'password_confirmation' => 'StrongPass123!',
+            'account_type' => 'applicant',
+            '_validation_scope' => 'form-1',
         ])->assertRedirect(route('register.email'))
             ->assertSessionHasErrors('email');
+
+        $this->get(route('register.email'))
+            ->assertOk()
+            ->assertSee('data-validation-scope="form-1"', false)
+            ->assertSee('id="form-validation-errors"', false)
+            ->assertSee('An account with this email already exists.');
 
         $this->assertSame(1, User::count());
     }
@@ -405,6 +413,8 @@ class RegistrationWorkflowTest extends TestCase
             'department_id' => $department->id,
             'position' => 'HR Analyst',
             'hire_date' => '2026-11-18',
+            'worker_classification' => 'Probationary',
+            'classification_effective_date' => '2026-11-18',
             'period' => '6 months',
             'regularized_date' => '2027-05-18',
             'employment_status' => 'Active project based',
@@ -439,6 +449,8 @@ class RegistrationWorkflowTest extends TestCase
         $this->assertSame('HR Manager', $employee->immediate_supervisor);
         $this->assertSame($employee->id, $user->employee_id);
         $this->assertSame($department->id, $user->department_id);
+        $this->assertSame('Probationary', $user->worker_classification);
+        $this->assertSame('2026-11-18', $user->classification_effective_date->format('Y-m-d'));
         $this->assertTrue(Hash::check('StrongPass123!', $user->password_hash));
         $this->assertSame('employee', $user->roles()->firstOrFail()->slug);
     }
@@ -566,6 +578,8 @@ class RegistrationWorkflowTest extends TestCase
         $this->assertSame($user->id, $intern->user_id);
         $this->assertNull($user->employee_id);
         $this->assertSame($department->id, $user->department_id);
+        $this->assertSame('Intern', $user->worker_classification);
+        $this->assertSame('2026-11-18', $user->classification_effective_date->format('Y-m-d'));
         $this->assertSame('employee', $user->roles()->firstOrFail()->slug);
     }
 
@@ -767,7 +781,7 @@ class RegistrationWorkflowTest extends TestCase
             'email_verified_at' => now(),
             'status' => 'Pending',
         ]);
-        $user->roles()->attach(Role::where('slug', 'employee')->firstOrFail());
+        $user->roles()->attach(Role::where('slug', 'applicant')->firstOrFail());
         $onboarding = OnboardingRequest::create([
             'user_id' => $user->id,
             'contact_number' => '09170000000',
@@ -784,9 +798,11 @@ class RegistrationWorkflowTest extends TestCase
 
         $this->actingAs($admin)->post(route('admin.onboarding.approve', $onboarding), [
             'confirmed_identity' => '1',
+            'worker_classification' => 'Probationary',
             'employee_no' => 'EMP-001',
             'position' => 'Analyst',
             'hire_date' => '2026-10-21',
+            'classification_effective_date' => '2026-10-21',
         ])->assertRedirect();
 
         $this->assertDatabaseHas('employees', [
@@ -798,6 +814,8 @@ class RegistrationWorkflowTest extends TestCase
             'status' => 'Active',
         ]);
         $this->assertNotNull($user->fresh()->email_verified_at);
+        $this->assertSame('Probationary', $user->fresh()->worker_classification);
+        $this->assertSame('employee', $user->fresh()->roles()->firstOrFail()->slug);
         $this->assertDatabaseHas('onboarding_requests', [
             'id' => $onboarding->id,
             'status' => 'Approved',
@@ -836,6 +854,8 @@ class RegistrationWorkflowTest extends TestCase
 
         $this->actingAs($hr)->post(route('admin.onboarding.approve', $onboarding), [
             'confirmed_identity' => '1',
+            'worker_classification' => 'Regular',
+            'classification_effective_date' => '2026-11-01',
         ])->assertRedirect();
 
         $this->assertSame(1, Employee::where('email', 'jordan@example.com')->count());
@@ -844,6 +864,84 @@ class RegistrationWorkflowTest extends TestCase
             'employee_id' => $employee->id,
             'status' => 'Active',
         ]);
+    }
+
+    public function test_hr_can_approve_an_applicant_as_an_intern(): void
+    {
+        $user = User::create([
+            'name' => 'Casey Intern',
+            'email' => 'casey@example.com',
+            'password_hash' => Hash::make('StrongPass123!'),
+            'status' => 'Pending',
+        ]);
+        $user->roles()->attach(Role::where('slug', 'applicant')->firstOrFail());
+        $onboarding = OnboardingRequest::create(['user_id' => $user->id]);
+        $hr = User::create([
+            'name' => 'HR Manager',
+            'email' => 'hr@example.com',
+            'password_hash' => Hash::make('StrongPass123!'),
+            'status' => 'Active',
+        ]);
+        $hr->roles()->attach(Role::where('slug', 'hr-manager')->firstOrFail());
+
+        $this->actingAs($hr)->post(route('admin.onboarding.approve', $onboarding), [
+            'confirmed_identity' => '1',
+            'worker_classification' => 'Intern',
+            'intern_no' => 'INT-APP-01',
+            'position' => 'Communications Intern',
+            'classification_effective_date' => '2026-11-01',
+        ])->assertRedirect();
+
+        $intern = Intern::where('intern_no', 'INT-APP-01')->firstOrFail();
+        $this->assertSame($user->id, $intern->user_id);
+        $this->assertSame('2026-11-01', $intern->internship_start_date->format('Y-m-d'));
+        $this->assertSame('Intern', $user->fresh()->worker_classification);
+        $this->assertSame('employee', $user->fresh()->roles()->firstOrFail()->slug);
+    }
+
+    public function test_hr_can_promote_a_worker_but_cannot_restart_a_probationary_term(): void
+    {
+        $employee = Employee::create([
+            'employee_no' => 'EMP-CLASS-01',
+            'first_name' => 'Morgan',
+            'last_name' => 'Lee',
+            'email' => 'morgan@example.com',
+        ]);
+        $user = User::create([
+            'name' => 'Morgan Lee',
+            'email' => 'morgan@example.com',
+            'password_hash' => Hash::make('StrongPass123!'),
+            'employee_id' => $employee->id,
+            'status' => 'Active',
+            'worker_classification' => 'Probationary',
+            'classification_effective_date' => '2026-01-01',
+        ]);
+        $user->roles()->attach(Role::where('slug', 'employee')->firstOrFail());
+        $hr = User::create([
+            'name' => 'HR Manager',
+            'email' => 'hr@example.com',
+            'password_hash' => Hash::make('StrongPass123!'),
+            'status' => 'Active',
+        ]);
+        $hr->roles()->attach(Role::where('slug', 'hr-manager')->firstOrFail());
+
+        $this->actingAs($hr)->get(route('admin.users'))
+            ->assertOk()
+            ->assertSee('Worker classifications')
+            ->assertSee('classification_effective_date');
+
+        $this->actingAs($hr)->put(route('admin.users.classification.update', $user), [
+            'worker_classification' => 'Probationary',
+            'classification_effective_date' => '2026-07-01',
+        ])->assertSessionHasErrors('classification_effective_date');
+        $this->assertSame('2026-01-01', $user->fresh()->classification_effective_date->format('Y-m-d'));
+
+        $this->actingAs($hr)->put(route('admin.users.classification.update', $user), [
+            'worker_classification' => 'Regular',
+            'classification_effective_date' => '2026-07-01',
+        ])->assertRedirect();
+        $this->assertSame('Regular', $user->fresh()->worker_classification);
+        $this->assertSame('2026-07-01', $user->fresh()->classification_effective_date->format('Y-m-d'));
     }
 
     public function test_active_employee_can_log_in_and_returns_to_home(): void

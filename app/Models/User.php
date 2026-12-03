@@ -29,6 +29,8 @@ class User extends Authenticatable
         'employee_id',
         'department_id',
         'status',
+        'worker_classification',
+        'classification_effective_date',
     ];
 
     /**
@@ -41,17 +43,10 @@ class User extends Authenticatable
         'remember_token',
     ];
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
-    protected function casts(): array
-    {
-        return [
-            'email_verified_at' => 'datetime',
-        ];
-    }
+    protected $casts = [
+        'email_verified_at' => 'datetime',
+        'classification_effective_date' => 'date',
+    ];
 
     public function getAuthPasswordName(): string
     {

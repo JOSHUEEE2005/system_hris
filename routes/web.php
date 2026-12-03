@@ -4,6 +4,7 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuditHistoryController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ContractController;
+use App\Http\Controllers\CompanyHolidayController;
 use App\Http\Controllers\EmployeeCalendarController;
 use App\Http\Controllers\EmployeeDashboardController;
 use App\Http\Controllers\LeaveRequestController;
@@ -27,6 +28,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/my-calendar', [EmployeeCalendarController::class, 'index'])->name('employee.calendar');
     Route::get('/my-leaves', [LeaveRequestController::class, 'index'])->name('employee.leaves');
     Route::post('/my-leaves', [LeaveRequestController::class, 'store'])->name('employee.leaves.store');
+    Route::get('/my-leaves/preview', [LeaveRequestController::class, 'preview'])->name('employee.leaves.preview');
     Route::get('/my-leaves/{leaveRequest}/download', [LeaveRequestController::class, 'download'])->name('employee.leaves.download');
 });
 
@@ -59,6 +61,16 @@ Route::middleware(['auth', 'active'])->prefix('admin')->name('admin.')->group(fu
     Route::get('/leaves', [LeaveRequestController::class, 'adminIndex'])
         ->middleware('permission:leave_requests.view')
         ->name('leaves');
+    Route::middleware('permission:leave_requests.approve')->group(function () {
+        Route::post('/leaves/{leaveRequest}/approve', [LeaveRequestController::class, 'approve'])
+            ->name('leaves.approve');
+        Route::post('/leaves/{leaveRequest}/disapprove', [LeaveRequestController::class, 'disapprove'])
+            ->name('leaves.disapprove');
+    });
+    Route::middleware('permission:employees.manage')->group(function () {
+        Route::post('/holidays', [CompanyHolidayController::class, 'store'])->name('holidays.store');
+        Route::delete('/holidays/{holiday}', [CompanyHolidayController::class, 'destroy'])->name('holidays.destroy');
+    });
     Route::get('/onboarding', [AdminController::class, 'onboardingPage'])
         ->middleware('permission:onboarding.review')
         ->name('onboarding');
@@ -89,6 +101,8 @@ Route::middleware(['auth', 'active'])->prefix('admin')->name('admin.')->group(fu
     });
 
     Route::middleware('permission:employees.manage')->group(function () {
+        Route::put('/users/{user}/classification', [AdminController::class, 'updateWorkerClassification'])
+            ->name('users.classification.update');
         Route::post('/employees', [AdminController::class, 'storeEmployee'])->name('employees.store');
         Route::get('/employees/list', [AdminController::class, 'employeeList'])->name('employees.list');
         Route::put('/employees/{employee}', [AdminController::class, 'updateEmployee'])->name('employees.update');

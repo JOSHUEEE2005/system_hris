@@ -88,6 +88,39 @@ class AdminController extends Controller
         ]);
     }
 
+    public function updateWorkerClassification(Request $request, User $user): RedirectResponse
+    {
+        abort_unless($user->employee || $user->intern, 404);
+        $data = $request->validate([
+            'worker_classification' => [
+                'nullable',
+                Rule::in(['Intern', 'Probationary', 'Regular', 'Consultant']),
+            ],
+            'classification_effective_date' => ['nullable', 'required_with:worker_classification', 'date'],
+        ]);
+
+        DB::transaction(function () use ($data, $request, $user): void {
+            $lockedUser = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+            if ($lockedUser->worker_classification === 'Probationary'
+                && ($data['worker_classification'] ?? null) === 'Probationary'
+                && $lockedUser->classification_effective_date
+                && Carbon::parse($lockedUser->classification_effective_date)->toDateString() !== $data['classification_effective_date']) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'classification_effective_date' => 'Changing a probationary effective date does not reset the 8-day total allowance.',
+                ]);
+            }
+            $lockedUser->update([
+                'worker_classification' => $data['worker_classification'] ?? null,
+                'classification_effective_date' => ! empty($data['worker_classification'])
+                    ? $data['classification_effective_date']
+                    : null,
+            ]);
+            $this->audit($request, 'user.worker_classification_updated', 'user', $lockedUser->id);
+        });
+
+        return back()->with('status', 'Worker classification updated.');
+    }
+
     public function calendarPage(Request $request): View
     {
         $validator = Validator::make($request->query(), [
@@ -194,53 +227,101 @@ class AdminController extends Controller
     {
         $email = strtolower((string) $onboarding->user()->value('email'));
         $hasExistingEmployee = Employee::whereRaw('LOWER(email) = ?', [$email])->exists();
+        $classification = $request->input('worker_classification');
+        $isIntern = $classification === 'Intern';
         $data = $request->validate([
             'confirmed_identity' => ['required', 'accepted'],
+            'worker_classification' => ['required', Rule::in(['Intern', 'Probationary', 'Regular', 'Consultant'])],
             'employee_no' => [
-                Rule::requiredIf(! $hasExistingEmployee),
+                Rule::requiredIf(! $isIntern && ! $hasExistingEmployee),
                 'nullable',
                 'string',
                 'max:20',
                 'unique:employees,employee_no',
             ],
+            'intern_no' => [
+                Rule::requiredIf($isIntern),
+                'nullable',
+                'string',
+                'max:30',
+                'unique:interns,intern_no',
+            ],
             'department_id' => ['nullable', 'integer', 'exists:departments,id'],
             'position' => ['nullable', 'string', 'max:100'],
-            'hire_date' => ['nullable', 'date'],
+            'hire_date' => [
+                Rule::requiredIf(! $isIntern && ! $hasExistingEmployee),
+                'nullable',
+                'date',
+            ],
+            'classification_effective_date' => ['required', 'date'],
             'salary' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
         ]);
 
-        DB::transaction(function () use ($data, $onboarding, $request): void {
+        DB::transaction(function () use ($data, $onboarding, $request, $isIntern): void {
             $onboarding = OnboardingRequest::whereKey($onboarding->id)->lockForUpdate()->firstOrFail();
             abort_unless($onboarding->status === 'Pending', 409, 'This request has already been reviewed.');
 
             $user = User::whereKey($onboarding->user_id)->lockForUpdate()->firstOrFail();
-            $employee = Employee::whereRaw('LOWER(email) = ?', [strtolower($user->email)])
-                ->lockForUpdate()->first();
-            abort_unless(
-                ! $employee || $employee->status === 'Active',
-                422,
-                'The employee record is inactive. Reactivate it before approving this account.',
-            );
-            if (! $employee) {
-                [$firstName, $lastName] = $this->splitName($user->name);
-                $employee = Employee::create([
-                    'employee_no' => $data['employee_no'],
-                    'first_name' => $firstName,
-                    'last_name' => $lastName,
-                    'email' => $user->email,
-                    'contact_number' => $onboarding->contact_number,
-                    'hire_date' => $data['hire_date'] ?? now()->toDateString(),
-                    'department_id' => $data['department_id'] ?? $onboarding->department_id,
-                    'position' => $data['position'] ?? null,
-                    'salary' => $data['salary'] ?? null,
-                    'status' => 'Active',
+            $effectiveDate = $data['classification_effective_date'];
+            $departmentId = $data['department_id'] ?? $onboarding->department_id;
+
+            if ($isIntern) {
+                $intern = Intern::whereRaw('LOWER(email) = ?', [strtolower($user->email)])
+                    ->lockForUpdate()->first();
+                abort_unless(! $intern || ! $intern->user_id || $intern->user_id === $user->id, 409, 'An intern profile with this email is already linked to another account.');
+                if (! $intern) {
+                    $intern = Intern::create([
+                        'intern_no' => $data['intern_no'],
+                        'intern_name' => $user->name,
+                        'designation' => $data['position'] ?? null,
+                        'email' => $user->email,
+                        'internship_start_date' => $effectiveDate,
+                        'department_id' => $departmentId,
+                        'contact_number' => $onboarding->contact_number,
+                        'internship_status' => 'Active',
+                        'user_id' => $user->id,
+                    ]);
+                }
+                $user->update([
+                    'employee_id' => null,
+                    'department_id' => $intern->department_id,
+                    'worker_classification' => 'Intern',
+                    'classification_effective_date' => $effectiveDate,
+                ]);
+            } else {
+                $employee = Employee::whereRaw('LOWER(email) = ?', [strtolower($user->email)])
+                    ->lockForUpdate()->first();
+                abort_unless(
+                    ! $employee || $employee->status === 'Active',
+                    422,
+                    'The employee record is inactive. Reactivate it before approving this account.',
+                );
+                if (! $employee) {
+                    [$firstName, $lastName] = $this->splitName($user->name);
+                    $employee = Employee::create([
+                        'employee_no' => $data['employee_no'],
+                        'first_name' => $firstName,
+                        'last_name' => $lastName,
+                        'email' => $user->email,
+                        'contact_number' => $onboarding->contact_number,
+                        'hire_date' => $data['hire_date'] ?? $effectiveDate,
+                        'department_id' => $departmentId,
+                        'position' => $data['position'] ?? null,
+                        'salary' => $data['salary'] ?? null,
+                        'employment_status' => 'Active',
+                        'employment_type' => 'Employment',
+                        'status' => 'Active',
+                    ]);
+                }
+                $user->update([
+                    'employee_id' => $employee->id,
+                    'department_id' => $employee->department_id,
+                    'worker_classification' => $data['worker_classification'],
+                    'classification_effective_date' => $effectiveDate,
                 ]);
             }
-            $user->update([
-                'employee_id' => $employee->id,
-                'status' => 'Active',
-                'email_verified_at' => now(),
-            ]);
+            $user->update(['status' => 'Active', 'email_verified_at' => now()]);
+            $user->roles()->sync([Role::where('slug', 'employee')->firstOrFail()->id]);
             $user->ensurePersonalContractFolder();
             $onboarding->update([
                 'status' => 'Approved',
@@ -255,7 +336,9 @@ class AdminController extends Controller
             ]);
         });
 
-        return back()->with('status', 'Registration approved and employee record created.');
+        return back()->with('status', $isIntern
+            ? 'Registration approved and intern profile created.'
+            : 'Registration approved and employee record created.');
     }
 
     public function rejectOnboarding(Request $request, OnboardingRequest $onboarding): RedirectResponse
@@ -345,6 +428,11 @@ class AdminController extends Controller
             'hire_date' => [$isEmployee ? 'required' : 'nullable', 'date'],
             'period' => ['nullable', 'string', 'max:100'],
             'regularized_date' => ['nullable', 'date', 'after_or_equal:hire_date'],
+            'worker_classification' => [
+                $isEmployee ? 'required' : 'nullable',
+                Rule::in(['Probationary', 'Regular', 'Consultant']),
+            ],
+            'classification_effective_date' => [$isEmployee ? 'required' : 'nullable', 'date'],
             'birth_date' => ['nullable', 'date', 'before_or_equal:today'],
             'employment_status' => [
                 $isEmployee ? 'required' : 'nullable',
@@ -458,6 +546,10 @@ class AdminController extends Controller
                 'employee_id' => $isEmployee ? $profile->id : null,
                 'department_id' => $profile->department_id,
                 'status' => 'Active',
+                'worker_classification' => $isEmployee ? $data['worker_classification'] : 'Intern',
+                'classification_effective_date' => $isEmployee
+                    ? $data['classification_effective_date']
+                    : $data['internship_start_date'],
                 'email_verified_at' => now(),
             ]);
             if (! $isEmployee) {

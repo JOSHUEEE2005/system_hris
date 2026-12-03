@@ -931,6 +931,8 @@ html[data-theme="dark"] .trend-point { fill: #152838; stroke: #91c6d4; }
 .history-pagination { margin-top: 16px; }
 .sa-section-title a { margin-left: 8px; color: var(--navy); font-size: 11px; font-weight: 700; text-decoration: underline; }
 @media (max-width: 700px) {
+    .leave-entitlement-card { align-items: flex-start; flex-direction: column; }
+    .leave-request-options { align-items: flex-start; flex-direction: column; }
     .contract-page { padding: 16px; }
     .contract-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 14px; }
     .contract-toolbar { grid-template-columns: minmax(0, 1fr); }
@@ -1084,6 +1086,21 @@ html[data-theme="dark"] .trend-point { fill: #152838; stroke: #91c6d4; }
     font-size: 23px;
 }
 .leave-flash { margin: 0 0 14px; border: 1px solid #b7e2c5; border-radius: 9px; background: #f0fbf3; padding: 12px 15px; color: #166534; font-size: 12px; font-weight: 700; }
+.leave-entitlement-card { display: flex; max-width: 860px; align-items: center; justify-content: space-between; gap: 16px; margin: 0 auto 16px; border: 1px solid #cfe0e8; border-radius: 11px; background: linear-gradient(110deg,#f3fafc,#fff); padding: 15px 18px; }
+.leave-entitlement-card div { display: grid; gap: 4px; }
+.leave-entitlement-card div>span { color: #688397; font-size: 9px; font-weight: 800; letter-spacing: .12em; }
+.leave-entitlement-card strong { color: #145579; font-size: 22px; line-height: 1.1; }
+.leave-entitlement-card strong small { color: #698295; font-size: 11px; font-weight: 700; }
+.leave-entitlement-card p { max-width: 470px; margin: 0; color: #587184; font-size: 11px; line-height: 1.6; }
+.leave-request-options { display: flex; max-width: 860px; align-items: center; gap: 10px; margin: 12px auto; color: #395c72; font-size: 11px; }
+.leave-request-options label { font-weight: 800; }
+.leave-request-options select { min-height: 34px; border: 1px solid #cbd9e1; border-radius: 7px; background: #fff; padding: 6px 9px; color: #173c56; font: inherit; }
+.leave-request-options p { margin: 0; color: #708698; }
+.leave-limit-warning { max-width: 860px; margin: 12px auto; border: 1px solid #e8c986; border-radius: 9px; background: #fff9e9; padding: 12px 14px; color: #79500e; font-size: 11px; }
+.leave-limit-warning[hidden] { display: none; }
+.leave-limit-warning p { margin: 4px 0 8px; line-height: 1.5; }
+.leave-limit-warning label { display: flex; align-items: flex-start; gap: 8px; font-weight: 700; }
+.leave-limit-warning input { flex: none; margin: 1px 0 0; accent-color: #145579; }
 .leave-tabs { display: flex; gap: 6px; margin: 0 0 16px; border-bottom: 1px solid #d8e2e8; }
 .leave-tabs a { display: inline-flex; min-height: 42px; align-items: center; gap: 8px; border-bottom: 3px solid transparent; padding: 0 16px; color: #6b8191; font-size: 12px; font-weight: 800; }
 .leave-tabs a.active { border-bottom-color: #e4bb45; color: #145579; }
@@ -1188,11 +1205,25 @@ html[data-theme="dark"] .trend-point { fill: #152838; stroke: #91c6d4; }
 .leave-admin-summary article span { color: #647d8e; font-size: 10px; font-weight: 800; }
 .leave-admin-summary article strong { color: #155a7d; font-family: Manrope,sans-serif; font-size: 24px; }
 .leave-admin-summary article small { color: #8798a4; font-size: 9px; }
+.leave-holiday-card { margin-bottom: 14px; padding: 16px 18px; }
+.leave-holiday-card>header { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+.leave-holiday-card h2 { margin: 0; color: #173c56; font-size: 15px; font-weight: 800; }
+.leave-holiday-card header p { margin: 4px 0 0; color: #71889a; font-size: 10px; }
+.leave-holiday-form { display: flex; align-items: flex-end; gap: 8px; }
+.leave-holiday-form label { display: grid; gap: 4px; color: #45677c; font-size: 9px; font-weight: 800; }
+.leave-holiday-form input { min-height: 34px; border: 1px solid #ccd9e2; border-radius: 6px; background: #fff; padding: 6px 8px; color: #173c56; font: inherit; font-size: 10px; }
+.leave-holiday-form button { min-height: 34px; border: 0; border-radius: 6px; background: #145579; padding: 0 11px; color: #fff; cursor: pointer; font-size: 10px; font-weight: 800; }
+.leave-holiday-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.leave-holiday-list li { display: flex; min-width: 180px; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid #e1e9ee; border-radius: 7px; background: #fbfdfe; padding: 8px 10px; }
+.leave-holiday-list li>span { display: grid; gap: 2px; color: #34576c; font-size: 10px; }
+.leave-holiday-list small, .leave-holiday-empty { color: #7a8e9c; font-size: 9px; }
+.leave-holiday-list button { border: 0; background: transparent; color: #a63d37; cursor: pointer; font-size: 9px; font-weight: 800; }
+.leave-holiday-empty { margin: 12px 0 0; }
 .leave-admin-list-heading { align-items: center; margin-bottom: 15px; }
 .leave-admin-list-heading h2 { font-size: 16px; }
 .leave-admin-list-heading>span { border-radius: 99px; background: #eff5f8; padding: 6px 9px; color: #557589; font-size: 9px; font-weight: 800; }
 .leave-admin-table-wrap { overflow-x: auto; border: 1px solid #e2e9ee; border-radius: 8px; }
-.leave-admin-table { width: 100%; min-width: 730px; border-collapse: collapse; font-size: 10px; text-align: left; }
+.leave-admin-table { width: 100%; min-width: 850px; border-collapse: collapse; font-size: 10px; text-align: left; }
 .leave-admin-table th { background: #edf4f8; padding: 10px; color: #426279; font-size: 9px; text-transform: uppercase; }
 .leave-admin-table td { border-top: 1px solid #edf1f4; padding: 11px 10px; color: #31566f; vertical-align: top; }
 .leave-admin-table td strong, .leave-admin-table td small { display: block; }
@@ -1200,6 +1231,14 @@ html[data-theme="dark"] .trend-point { fill: #152838; stroke: #91c6d4; }
 .leave-admin-table td small { margin-top: 4px; color: #8093a1; font-size: 9px; }
 .leave-admin-table .leave-admin-detail-row td { border-top: 0; padding-top: 0; color: #748a9a; font-size: 9px; }
 .leave-admin-detail-row span { color: #49687e; }
+.leave-admin-actions { display: grid; min-width: 132px; gap: 7px; }
+.leave-approve-button, .leave-disapprove button { width: 100%; border: 0; border-radius: 6px; padding: 7px 9px; cursor: pointer; font-size: 9px; font-weight: 800; }
+.leave-approve-button { background: #e4f4ed; color: #18764d; }
+.leave-disapprove summary { color: #a63d37; cursor: pointer; font-size: 9px; font-weight: 800; }
+.leave-disapprove form { display: grid; gap: 6px; margin-top: 7px; }
+.leave-disapprove label span { display: block; margin-bottom: 4px; color: #71889a; font-size: 8px; }
+.leave-disapprove textarea { width: 100%; min-height: 58px; border: 1px solid #d5e0e7; border-radius: 5px; padding: 6px; color: #31566f; font-size: 9px; }
+.leave-disapprove button { background: #f9e9e7; color: #a63d37; }
 .leave-admin-empty { min-height: 150px; }
 .leave-admin-empty strong { color: #31566f; font-size: 11px; }
 .leave-admin-note { margin: 13px 0 0; border-radius: 7px; background: #f4f7f9; padding: 9px 11px; color: #71889a; font-size: 9px; line-height: 1.5; }
@@ -1210,6 +1249,8 @@ html[data-theme="dark"] .trend-point { fill: #152838; stroke: #91c6d4; }
 @media (max-width: 640px) {
     .leave-admin-heading { padding: 16px; }
     .leave-admin-heading h2 { font-size: 19px; }
+    .leave-holiday-card>header { flex-direction: column; }
+    .leave-holiday-form { width: 100%; flex-wrap: wrap; }
     .leave-history-heading { align-items: flex-start; flex-direction: column; }
     .leave-paper-consent { align-items: stretch; flex-direction: column; }
     .leave-paper-consent .leave-submit-button { width: 100%; }
@@ -1223,4 +1264,37 @@ html[data-theme="dark"] .trend-point { fill: #152838; stroke: #91c6d4; }
     .leave-tabs a { padding: 0 11px; }
     .leave-submission-actions { align-items: flex-start; flex-direction: column; }
     .leave-progress-steps { min-width: 0; }
+}
+
+.form-validation-invalid {
+    border-color: #b42318 !important;
+    box-shadow: 0 0 0 2px #b423181c !important;
+}
+.form-validation-invalid[type="checkbox"],
+.form-validation-invalid[type="radio"] {
+    outline: 2px solid #b42318;
+    outline-offset: 2px;
+}
+.form-validation-message {
+    display: block;
+    margin: 4px 0 0;
+    color: #b42318;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.45;
+}
+.form-validation-summary {
+    margin-bottom: 12px;
+    border: 1px solid #edc4c1;
+    border-radius: 7px;
+    background: #fff4f2;
+    padding: 10px 12px;
+    color: #9a302b;
+    font-size: 12px;
+    line-height: 1.5;
+}
+.leave-paper-option.form-validation-invalid {
+    border-radius: 4px;
+    outline: 2px solid #b42318;
+    outline-offset: 1px;
 }
