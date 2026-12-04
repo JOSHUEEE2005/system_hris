@@ -682,6 +682,7 @@ PY;
             if (abs($boundary - $imageX) < 0.01) {
                 $html .= '<p class="converted-pdf-text"><img class="converted-pdf-image" '
                     .'src="data:image/jpeg;base64,'.$image['image'].'" alt="Image from original PDF" '
+                    .'data-pdf-y="'.number_format(max(0, (float) ($image['y'] ?? 0)), 2, '.', '').'" '
                     .'style="width:'.number_format($imageWidth, 2, '.', '').'pt"></p>';
             }
             foreach ($textGroups as $group) {
@@ -706,7 +707,11 @@ PY;
                 $html .= '<p class="converted-pdf-spacer" style="margin-top:'.number_format($gap, 2, '.', '').'pt"></p>';
             }
             $text = nl2br(htmlspecialchars((string) $item['text'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), false);
-            $html .= '<p class="converted-pdf-text">'.$text.'</p>';
+            $html .= '<p class="converted-pdf-text" '
+                .'data-pdf-x="'.number_format(max(0, (float) ($item['x'] ?? 0)), 2, '.', '').'" '
+                .'data-pdf-y="'.number_format($itemY, 2, '.', '').'" '
+                .'data-pdf-height="'.number_format(max(0, (float) ($item['height'] ?? 0)), 2, '.', '').'">'
+                .$text.'</p>';
             $previousBottom = max($previousBottom, $itemY + max(0, (float) ($item['height'] ?? 0)));
         }
 
@@ -1444,6 +1449,13 @@ PY;
 
                 continue;
             }
+            if (($tag === 'p' && in_array($name, ['data-pdf-x', 'data-pdf-y', 'data-pdf-height'], true)
+                    || $tag === 'img' && $name === 'data-pdf-y')
+                && preg_match('/^\d{1,5}(?:\.\d{1,2})?$/D', $value)) {
+                $element->setAttribute($name, $value);
+
+                continue;
+            }
             if ($name === 'href' && $tag === 'a'
                 && preg_match('/^(https?:\/\/|mailto:)/i', $value)) {
                 $element->setAttribute('href', $value);
@@ -1598,9 +1610,12 @@ PY;
                 : $this->wordParagraphIndent($node, (int) ($format['leftIndent'] ?? 0));
             $convertedPdfText = $tag === 'p'
                 && in_array('converted-pdf-text', preg_split('/\s+/', trim($node->getAttribute('class'))), true);
+            $beforeSpacing = max(0, (int) ($format['beforeSpacing'] ?? 0));
             $spacing = ! empty($format['compact'])
                 ? '<w:spacing w:before="0" w:after="0" w:line="120" w:lineRule="exact"/>'
-                : ($convertedPdfText ? '<w:spacing w:after="0"/>' : '');
+                : (($convertedPdfText || $beforeSpacing > 0)
+                    ? '<w:spacing'.($beforeSpacing > 0 ? ' w:before="'.$beforeSpacing.'"' : '').' w:after="0"/>'
+                    : '');
             $properties = ($style !== '' || $alignment !== '' || $indent !== '' || $spacing !== '')
                 ? '<w:pPr>'.$style.$alignment.$indent.$spacing.'</w:pPr>'
                 : '';
@@ -1887,16 +1902,69 @@ PY;
 
         $textStartColumn = $imageCellIndex + 1;
         $textWidth = array_sum(array_slice($columnWidths, $textStartColumn));
-        $textContent = '';
-        $textIndent = 0;
+        $image = $sourceCells[$imageCellIndex]->getElementsByTagName('img')->item(0);
+        $imageY = $image instanceof DOMElement && is_numeric($image->getAttribute('data-pdf-y'))
+            ? (float) $image->getAttribute('data-pdf-y')
+            : null;
+        $imageRight = array_sum(array_slice($columnWidths, 0, $imageCellIndex + 1));
+        $textItems = [];
+        $sourceOrder = 0;
         for ($cellIndex = $textStartColumn; $cellIndex < count($sourceCells); $cellIndex++) {
+            $cellIndent = array_sum(array_slice($columnWidths, $textStartColumn, $cellIndex - $textStartColumn));
+            $previousBottom = 0.0;
+            $pendingGap = 0.0;
             foreach ($sourceCells[$cellIndex]->childNodes as $child) {
-                $textContent .= $this->renderWordBlock($child, [
-                    'fontSize' => 20,
-                    'leftIndent' => $textIndent,
-                ]);
+                if (! $child instanceof DOMElement || strtolower($child->tagName) !== 'p') {
+                    continue;
+                }
+                $classes = preg_split('/\s+/', trim($child->getAttribute('class')));
+                if (in_array('converted-pdf-spacer', $classes, true)) {
+                    if (preg_match('/(?:^|;)\s*margin-top\s*:\s*([0-9]+(?:\.[0-9]+)?)pt/i', $child->getAttribute('style'), $match)) {
+                        $pendingGap += (float) $match[1];
+                    }
+
+                    continue;
+                }
+                if (! in_array('converted-pdf-text', $classes, true)
+                    || $child->getElementsByTagName('img')->length > 0) {
+                    continue;
+                }
+
+                $hasSourceY = is_numeric($child->getAttribute('data-pdf-y')) && $imageY !== null;
+                $top = $hasSourceY
+                    ? max(0, (float) $child->getAttribute('data-pdf-y') - $imageY)
+                    : $previousBottom + $pendingGap;
+                $height = is_numeric($child->getAttribute('data-pdf-height'))
+                    ? max(0, (float) $child->getAttribute('data-pdf-height'))
+                    : max(10.0, (1 + $child->getElementsByTagName('br')->length) * 12.0);
+                $indent = is_numeric($child->getAttribute('data-pdf-x'))
+                    ? max(0, (int) round((float) $child->getAttribute('data-pdf-x') * 20) - $imageRight)
+                    : $cellIndent;
+                $textItems[] = [
+                    'node' => $child,
+                    'top' => $top,
+                    'height' => $height,
+                    'indent' => $indent,
+                    'order' => $sourceOrder++,
+                ];
+                $previousBottom = max($previousBottom, $top + $height);
+                $pendingGap = 0.0;
             }
-            $textIndent += $columnWidths[$cellIndex] ?? 0;
+        }
+
+        usort($textItems, static function (array $left, array $right): int {
+            return ($left['top'] <=> $right['top']) ?: ($left['order'] <=> $right['order']);
+        });
+        $textContent = '';
+        $previousBottom = 0.0;
+        foreach ($textItems as $item) {
+            $beforeSpacing = max(0, (int) round(($item['top'] - $previousBottom) * 20));
+            $textContent .= $this->renderWordBlock($item['node'], [
+                'fontSize' => 20,
+                'leftIndent' => $item['indent'],
+                'beforeSpacing' => $beforeSpacing,
+            ]);
+            $previousBottom = max($previousBottom, $item['top'] + $item['height']);
         }
         if ($textContent === '') {
             $textContent = '<w:p/>';

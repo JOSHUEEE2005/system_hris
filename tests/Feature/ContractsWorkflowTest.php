@@ -515,9 +515,36 @@ class ContractsWorkflowTest extends TestCase
         $this->assertStringContainsString('Recipient', $documentXml);
         $this->assertStringContainsString('<w:gridSpan w:val="3"/>', $documentXml);
         $this->assertStringContainsString('<w:tcW w:w="4404" w:type="dxa"/>', $documentXml);
-        $this->assertStringContainsString('<w:ind w:left="727"/>', $documentXml);
-        $this->assertStringContainsString('<w:ind w:left="1269"/>', $documentXml);
+        $this->assertStringContainsString('<w:ind w:left="728"/>', $documentXml);
+        $this->assertStringContainsString('<w:ind w:left="1270"/>', $documentXml);
+        $this->assertStringContainsString('<w:spacing w:before="394" w:after="0"/>', $documentXml);
         $this->assertStringContainsString('<w:sz w:val="20"/>', $documentXml);
+        $annexPosition = strpos($documentXml, 'ANNEX A');
+        $welcomePosition = strpos($documentXml, 'WELCOME LETTER');
+        $this->assertNotFalse($annexPosition);
+        $this->assertNotFalse($welcomePosition);
+        $this->assertLessThan($welcomePosition, $annexPosition);
+
+        $legacyHtml = preg_replace('/\s+data-pdf-[a-z-]+="[^"]*"/', '', $html);
+        $this->assertIsString($legacyHtml);
+        $legacyDocx = $service->renderDocx($legacyHtml);
+        $legacyPath = tempnam(sys_get_temp_dir(), 'contract-docx-legacy-header-test-');
+        $this->assertNotFalse($legacyPath);
+        try {
+            $this->assertNotFalse(file_put_contents($legacyPath, $legacyDocx));
+            $archive = new \ZipArchive();
+            $this->assertTrue($archive->open($legacyPath) === true);
+            $legacyXml = $archive->getFromName('word/document.xml');
+            $archive->close();
+        } finally {
+            @unlink($legacyPath);
+        }
+        $this->assertIsString($legacyXml);
+        $legacyAnnexPosition = strpos($legacyXml, 'ANNEX A');
+        $legacyWelcomePosition = strpos($legacyXml, 'WELCOME LETTER');
+        $this->assertNotFalse($legacyAnnexPosition);
+        $this->assertNotFalse($legacyWelcomePosition);
+        $this->assertLessThan($legacyWelcomePosition, $legacyAnnexPosition);
     }
 
     public function test_hr_can_send_a_private_file_and_recipient_downloads_are_tracked_as_opened(): void
