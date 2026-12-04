@@ -466,8 +466,10 @@ class ContractsWorkflowTest extends TestCase
         $this->assertStringContainsString('<w:shd w:fill="D3D3D3"/>', $documentXml);
         $this->assertStringContainsString('<w:shd w:fill="163666"/>', $documentXml);
         $this->assertStringContainsString('w:color="111111"', $documentXml);
-        $this->assertStringContainsString('<w:trHeight w:val="240" w:hRule="exact"/>', $documentXml);
-        $this->assertStringContainsString('<w:spacing w:before="0" w:after="0" w:line="120" w:lineRule="exact"/>', $documentXml);
+        $this->assertStringContainsString('<w:trHeight w:val="240" w:hRule="atLeast"/>', $documentXml);
+        $this->assertStringContainsString('<w:spacing w:before="0" w:after="0"/>', $documentXml);
+        $this->assertStringContainsString('<w:tblCellMar><w:top w:w="20" w:type="dxa"/>', $documentXml);
+        $this->assertStringNotContainsString('w:lineRule="exact"', $documentXml);
         $document = new \DOMDocument();
         $this->assertTrue($document->loadXML($documentXml));
         $xpath = new \DOMXPath($document);

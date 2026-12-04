@@ -1697,7 +1697,7 @@ PY;
                 );
             $beforeSpacing = max(0, (int) ($format['beforeSpacing'] ?? 0));
             $spacing = ! empty($format['compact'])
-                ? '<w:spacing w:before="0" w:after="0" w:line="120" w:lineRule="exact"/>'
+                ? '<w:spacing w:before="0" w:after="0"/>'
                 : (($convertedPdfText || $beforeSpacing > 0)
                     ? '<w:spacing'.($beforeSpacing > 0 ? ' w:before="'.$beforeSpacing.'"' : '').' w:after="0"/>'
                     : '');
@@ -1839,8 +1839,8 @@ PY;
                     .'<w:right w:val="single" w:sz="4" w:color="111111"/>'
                     .'<w:insideH w:val="single" w:sz="4" w:color="111111"/>'
                     .'<w:insideV w:val="single" w:sz="4" w:color="111111"/></w:tblBorders>'
-                    .'<w:tblCellMar><w:top w:w="10" w:type="dxa"/><w:left w:w="10" w:type="dxa"/>'
-                    .'<w:bottom w:w="10" w:type="dxa"/><w:right w:w="10" w:type="dxa"/></w:tblCellMar>'
+                    .'<w:tblCellMar><w:top w:w="20" w:type="dxa"/><w:left w:w="20" w:type="dxa"/>'
+                    .'<w:bottom w:w="20" w:type="dxa"/><w:right w:w="20" w:type="dxa"/></w:tblCellMar>'
                 : '<w:tblBorders><w:top w:val="single" w:sz="4" w:color="B7C8D5"/>'
                     .'<w:left w:val="single" w:sz="4" w:color="B7C8D5"/>'
                     .'<w:bottom w:val="single" w:sz="4" w:color="B7C8D5"/>'
@@ -1954,8 +1954,7 @@ PY;
         $rowProperties = '';
         if (preg_match('/(?:^|;)\s*height\s*:\s*([0-9]+(?:\.[0-9]+)?)pt/i', $row->getAttribute('style'), $heightMatch)) {
             $rowHeight = max(1, (int) round((float) $heightMatch[1] * 20));
-            $rowProperties = '<w:trPr><w:trHeight w:val="'.$rowHeight.'" w:hRule="'
-                .($isConvertedPdfTable ? 'exact' : 'atLeast').'"/></w:trPr>';
+            $rowProperties = '<w:trPr><w:trHeight w:val="'.$rowHeight.'" w:hRule="atLeast"/></w:trPr>';
         }
 
         return '<w:tr>'.$rowProperties.$cells.'</w:tr>';
@@ -2363,7 +2362,7 @@ PY;
             $properties .= '<w:ind w:left="'.(int) $format['leftIndent'].'"/>';
         }
         if (! empty($format['compact'])) {
-            $properties .= '<w:spacing w:before="0" w:after="0" w:line="120" w:lineRule="exact"/>';
+            $properties .= '<w:spacing w:before="0" w:after="0"/>';
         }
 
         return $properties;
