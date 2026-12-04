@@ -22,7 +22,8 @@
     <section class="leave-admin-summary" aria-label="Leave request totals">
         <article><span>Awaiting review</span><strong>{{ $submittedCount }}</strong><small>New submissions</small></article>
         <article><span>Under review</span><strong>{{ $underReviewCount }}</strong><small>In progress</small></article>
-        <article><span>Decided</span><strong>{{ $decidedCount }}</strong><small>Approved or disapproved</small></article>
+        <article><span>Cancellation requests</span><strong>{{ $cancellationCount }}</strong><small>Need HR decision</small></article>
+        <article><span>Decided</span><strong>{{ $decidedCount }}</strong><small>Approved, declined, or cancelled</small></article>
     </section>
 
     <section class="sa-card leave-holiday-card" aria-labelledby="company-holidays-title">
@@ -87,6 +88,7 @@
                                     'Under Review' => 'Under review',
                                     'Approved' => 'Approved',
                                     'Disapproved' => 'Disapproved',
+                                    'Cancelled' => 'Cancelled',
                                     default => 'Submitted',
                                 };
                             @endphp
@@ -99,10 +101,19 @@
                                 <td>{{ $leaveRequest->leave_type }}<small>{{ $leaveRequest->pay_type }}</small></td>
                                 <td>{{ $leaveRequest->start_date->format('M j, Y') }} – {{ $leaveRequest->end_date->format('M j, Y') }}<small>{{ $leaveRequest->number_of_days }} days</small></td>
                                 <td>{{ $leaveRequest->date_filed->format('M j, Y') }}</td>
-                                <td><span class="leave-status-badge {{ strtolower(str_replace(' ', '-', $leaveRequest->status)) }}">{{ $statusLabel }}</span></td>
+                                <td>
+                                    <span class="leave-status-badge {{ strtolower(str_replace(' ', '-', $leaveRequest->status)) }}">{{ $statusLabel }}</span>
+                                    @if ($leaveRequest->cancellation_status === 'Requested')
+                                        <span class="leave-status-badge cancellation-requested">Cancellation requested</span>
+                                    @elseif ($leaveRequest->cancellation_status === 'Denied')
+                                        <span class="leave-status-badge cancellation-denied">Cancellation denied</span>
+                                    @endif
+                                </td>
                                 @if ($canReviewLeaves)
                                     <td>
-                                        @if (in_array($leaveRequest->status, ['Submitted', 'Under Review'], true))
+                                        @if ($leaveRequest->cancellation_status === 'Requested')
+                                            <small>Cancellation decision needed.</small>
+                                        @elseif (in_array($leaveRequest->status, ['Submitted', 'Under Review'], true))
                                             <small>Complete the review below.</small>
                                         @else
                                             <small>Decision recorded</small>
@@ -124,8 +135,39 @@
                                         @if ($leaveRequest->review_remarks)
                                             <span>Reviewer remarks: {{ $leaveRequest->review_remarks }}</span>
                                         @endif
+                                        @if ($leaveRequest->cancellation_requested_at)
+                                            <span>Cancellation requested: {{ $leaveRequest->cancellation_requested_at->format('M j, Y g:i A') }}</span>
+                                        @endif
+                                        @if ($leaveRequest->cancellation_status)
+                                            <span>Cancellation status: {{ $leaveRequest->cancellation_status }}</span>
+                                        @endif
+                                        @if ($leaveRequest->cancellationReviewedBy)
+                                            <span>Cancellation reviewed by: {{ $leaveRequest->cancellationReviewedBy->name }}</span>
+                                        @endif
+                                        @if ($leaveRequest->cancellation_remarks)
+                                            <span>Cancellation remarks: {{ $leaveRequest->cancellation_remarks }}</span>
+                                        @endif
                                     </div>
-                                    @if ($canReviewLeaves && in_array($leaveRequest->status, ['Submitted', 'Under Review'], true))
+                                    @if ($canReviewLeaves && $leaveRequest->cancellation_status === 'Requested')
+                                        @php($cancellationPastStart = $leaveRequest->start_date->lte(today()))
+                                        <form class="leave-cancellation-review-form" method="POST" action="{{ route('admin.leaves.cancellation.approve', $leaveRequest->id) }}">
+                                            @csrf
+                                            <h3>Employee cancellation request</h3>
+                                            <p>Approving removes this leave from the calendar and returns any reserved paid days to the employee’s balance.</p>
+                                            @if ($cancellationPastStart)
+                                                <p class="leave-review-balance-warning">The leave has started. It can no longer be cancelled; deny this request to keep the leave record and balance accurate.</p>
+                                            @endif
+                                            <label>
+                                                <span>HR remarks</span>
+                                                <textarea name="cancellation_remarks" maxlength="3000">{{ old('cancellation_remarks') }}</textarea>
+                                            </label>
+                                            <div class="leave-cancellation-actions">
+                                                <button class="leave-approve-button" type="submit" @disabled($cancellationPastStart)>Approve cancellation</button>
+                                                <button class="leave-disapprove-button" type="submit" formaction="{{ route('admin.leaves.cancellation.deny', $leaveRequest->id) }}">Deny cancellation</button>
+                                            </div>
+                                        </form>
+                                    @endif
+                                    @if ($canReviewLeaves && in_array($leaveRequest->status, ['Submitted', 'Under Review'], true) && $leaveRequest->cancellation_status !== 'Requested')
                                         @php($balanceImpact = $leaveRequest->review_balance_impacts)
                                         <form class="leave-review-form" method="POST" action="{{ route('admin.leaves.approve', $leaveRequest->id) }}">
                                             @csrf
@@ -174,6 +216,6 @@
                 <div class="leave-admin-pagination">{{ $leaveRequests->links() }}</div>
             @endif
         @endif
-        <p class="leave-admin-note">Paid Vacation and Sick share the worker’s leave allowance. Requests reserve days while pending; approved requests marked without pay and disapproved requests do not consume that allowance.</p>
+        <p class="leave-admin-note">Paid Vacation and Sick share the worker’s leave allowance. Requests reserve days while pending; approved cancellations release those reserved or used days. Approved requests marked without pay and disapproved requests do not consume that allowance.</p>
     </section>
 </x-admin-layout>

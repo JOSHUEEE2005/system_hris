@@ -1157,7 +1157,7 @@ html[data-theme="dark"] .trend-point { fill: #152838; stroke: #91c6d4; }
 .leave-paper-consent input { flex: none; margin: 2px 0 0; accent-color: #145579; }
 .leave-submit-button, .leave-history-new-button { display: inline-flex; min-height: 42px; flex: none; align-items: center; justify-content: center; gap: 13px; border: 0; border-radius: 8px; background: #145579; padding: 0 16px; color: #fff; cursor: pointer; font: inherit; font-size: 11px; font-weight: 800; }
 .leave-submit-button:hover, .leave-history-new-button:hover { background: #0e4564; }
-.leave-submit-button:focus-visible, .leave-history-new-button:focus-visible, .leave-download-button:focus-visible { outline: 3px solid #e4bb45; outline-offset: 2px; }
+.leave-submit-button:focus-visible, .leave-history-new-button:focus-visible, .leave-download-button:focus-visible, .leave-cancel-button:focus-visible { outline: 3px solid #e4bb45; outline-offset: 2px; }
 .leave-history-section, .leave-admin-list { padding: 20px; }
 .leave-history-heading { align-items: center; margin-bottom: 17px; }
 .leave-history-heading h2 { font-size: 19px; }
@@ -1180,10 +1180,16 @@ html[data-theme="dark"] .trend-point { fill: #152838; stroke: #91c6d4; }
 .leave-status-badge { display: inline-flex; align-items: center; border-radius: 99px; background: #fff4d5; padding: 5px 9px; color: #896519; font-size: 9px; font-weight: 800; white-space: nowrap; }
 .leave-status-badge.under-review { background: #e6f3fb; color: #155e85; }
 .leave-status-badge.approved { background: #e6f6eb; color: #17643b; }
-.leave-status-badge.disapproved { background: #fff0ef; color: #a1322b; }
+.leave-status-badge.disapproved, .leave-status-badge.cancelled { background: #fff0ef; color: #a1322b; }
+.leave-status-badge.cancellation-requested { margin-top: 4px; background: #e6f3fb; color: #155e85; }
+.leave-status-badge.cancellation-denied { margin-top: 4px; background: #fff0ef; color: #a1322b; }
 .leave-submission-actions { display: flex; flex: none; align-items: center; gap: 12px; }
 .leave-download-button { display: inline-flex; min-height: 34px; align-items: center; justify-content: center; border: 1px solid #cbdce6; border-radius: 7px; padding: 0 10px; color: #145579; font-size: 10px; font-weight: 800; }
 .leave-download-button:hover { background: #f1f7fa; }
+.leave-cancel-button { min-height: 34px; border: 1px solid #e7c6c3; border-radius: 7px; background: #fff8f7; padding: 0 10px; color: #a1322b; cursor: pointer; font: inherit; font-size: 10px; font-weight: 800; }
+.leave-cancel-button:hover { background: #fff0ef; }
+.leave-cancellation-note { margin: 8px 0 0; border-radius: 6px; background: #eef7fb; padding: 8px; color: #155e85; font-size: 9px; line-height: 1.45; }
+.leave-cancellation-note.denied { background: #fff4f2; color: #a1322b; }
 .leave-progress { position: relative; }
 .leave-progress summary { color: #145579; cursor: pointer; font-size: 10px; font-weight: 800; list-style: none; white-space: nowrap; }
 .leave-progress summary::-webkit-details-marker { display: none; }
@@ -1200,7 +1206,7 @@ html[data-theme="dark"] .trend-point { fill: #152838; stroke: #91c6d4; }
 .leave-progress-steps small { margin-top: 3px; color: #8093a1; font-size: 9px; line-height: 1.4; }
 .leave-review-remarks { max-width: 280px; margin: 0; border-radius: 6px; background: #f5f8fa; padding: 8px; color: #526e81; font-size: 9px; line-height: 1.5; white-space: normal; }
 .leave-admin-heading { margin-bottom: 14px; }
-.leave-admin-summary { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin-bottom: 14px; }
+.leave-admin-summary { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; margin-bottom: 14px; }
 .leave-admin-summary article { display: grid; gap: 4px; border: 1px solid #e0e9ef; border-radius: 10px; background: #fff; padding: 14px 16px; box-shadow: 0 3px 12px #142c4e0d; }
 .leave-admin-summary article span { color: #647d8e; font-size: 10px; font-weight: 800; }
 .leave-admin-summary article strong { color: #155a7d; font-family: Manrope,sans-serif; font-size: 24px; }
@@ -1248,6 +1254,13 @@ html[data-theme="dark"] .trend-point { fill: #152838; stroke: #91c6d4; }
 .leave-review-fields select, .leave-review-fields textarea { width: 100%; border: 1px solid #d5e0e7; border-radius: 5px; background: #fff; padding: 7px; color: #31566f; font: inherit; font-size: 9px; }
 .leave-review-fields textarea { min-height: 55px; resize: vertical; }
 .leave-review-actions { display: flex; justify-content: flex-end; gap: 7px; }
+.leave-cancellation-review-form { display: grid; gap: 9px; margin-top: 12px; border: 1px solid #dce6ec; border-radius: 8px; background: #f9fbfc; padding: 11px; }
+.leave-cancellation-review-form h3 { margin: 0; color: #244e68; font-size: 11px; font-weight: 800; }
+.leave-cancellation-review-form>p { margin: 0; color: #71889a; font-size: 9px; line-height: 1.45; }
+.leave-cancellation-review-form label { display: grid; gap: 4px; }
+.leave-cancellation-review-form label>span { color: #71889a; font-size: 8px; font-weight: 700; }
+.leave-cancellation-review-form textarea { width: 100%; min-height: 48px; resize: vertical; border: 1px solid #d5e0e7; border-radius: 5px; background: #fff; padding: 7px; color: #31566f; font: inherit; font-size: 9px; }
+.leave-cancellation-actions { display: flex; justify-content: flex-end; gap: 7px; }
 .leave-admin-empty { min-height: 150px; }
 .leave-admin-empty strong { color: #31566f; font-size: 11px; }
 .leave-admin-note { margin: 13px 0 0; border-radius: 7px; background: #f4f7f9; padding: 9px 11px; color: #71889a; font-size: 9px; line-height: 1.5; }
@@ -1267,7 +1280,7 @@ html[data-theme="dark"] .trend-point { fill: #152838; stroke: #91c6d4; }
     .leave-paper-consent .leave-submit-button { width: 100%; }
     .leave-submission-card { flex-direction: column; }
     .leave-submission-actions { width: 100%; justify-content: space-between; }
-    .leave-admin-summary { gap: 7px; }
+    .leave-admin-summary { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
     .leave-admin-summary article { padding: 11px; }
 }
 @media (max-width: 420px) {

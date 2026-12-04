@@ -29,6 +29,8 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/my-leaves', [LeaveRequestController::class, 'index'])->name('employee.leaves');
     Route::post('/my-leaves', [LeaveRequestController::class, 'store'])->name('employee.leaves.store');
     Route::get('/my-leaves/preview', [LeaveRequestController::class, 'preview'])->name('employee.leaves.preview');
+    Route::post('/my-leaves/{leaveRequest}/cancel', [LeaveRequestController::class, 'requestCancellation'])
+        ->name('employee.leaves.cancellation.request');
     Route::get('/my-leaves/{leaveRequest}/download', [LeaveRequestController::class, 'download'])->name('employee.leaves.download');
 });
 
@@ -66,6 +68,10 @@ Route::middleware(['auth', 'active'])->prefix('admin')->name('admin.')->group(fu
             ->name('leaves.approve');
         Route::post('/leaves/{leaveRequest}/disapprove', [LeaveRequestController::class, 'disapprove'])
             ->name('leaves.disapprove');
+        Route::post('/leaves/{leaveRequest}/cancellation/approve', [LeaveRequestController::class, 'approveCancellation'])
+            ->name('leaves.cancellation.approve');
+        Route::post('/leaves/{leaveRequest}/cancellation/deny', [LeaveRequestController::class, 'denyCancellation'])
+            ->name('leaves.cancellation.deny');
     });
     Route::middleware('permission:employees.manage')->group(function () {
         Route::post('/holidays', [CompanyHolidayController::class, 'store'])->name('holidays.store');

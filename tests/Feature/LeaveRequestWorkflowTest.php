@@ -2,17 +2,17 @@
 
 namespace Tests\Feature;
 
-use App\Models\Employee;
-use App\Models\CompanyHoliday;
 use App\Models\AuditLog;
+use App\Models\CompanyHoliday;
+use App\Models\Employee;
 use App\Models\Intern;
 use App\Models\LeaveRequestSubmission;
 use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class LeaveRequestWorkflowTest extends TestCase
@@ -387,8 +387,207 @@ class LeaveRequestWorkflowTest extends TestCase
         $this->actingAs($employee)->post(route('admin.leaves.approve', $submission->id))
             ->assertForbidden();
 
+        $submission->update(['cancellation_status' => 'Requested']);
+        $this->actingAs($employee)
+            ->post(route('admin.leaves.cancellation.approve', $submission->id))
+            ->assertForbidden();
+
         $this->assertSame('Submitted', $submission->fresh()->status);
+        $this->assertSame('Requested', $submission->fresh()->cancellation_status);
         $this->assertSame(0, AuditLog::count());
+    }
+
+    public function test_employee_can_request_cancellation_and_hr_approval_restores_paid_balance(): void
+    {
+        Carbon::setTestNow('2026-01-02 09:00:00');
+        $hrManager = $this->createUser('HR Manager', 'hr@example.com', 'hr-manager');
+        $employee = $this->createUser('Jamie Rivera', 'jamie@example.com', 'employee', [
+            'worker_classification' => 'Regular',
+            'classification_effective_date' => '2026-01-01',
+        ]);
+        $otherEmployee = $this->createUser('Taylor Park', 'taylor@example.com', 'employee');
+
+        $createRequest = function (string $status, string $date) use ($employee, $hrManager): LeaveRequestSubmission {
+            return LeaveRequestSubmission::create([
+                'user_id' => $employee->id,
+                'profile_type' => 'Employee',
+                'employee_name' => 'Jamie Rivera',
+                'worker_classification' => 'Regular',
+                'classification_effective_date' => '2026-01-01',
+                'leave_type' => 'Vacation',
+                'pay_type' => 'Paid',
+                'date_filed' => '2026-01-01',
+                'start_date' => $date,
+                'end_date' => $date,
+                'number_of_days' => 1,
+                'day_allocations' => [$date => 1],
+                'return_date' => Carbon::parse($date)->addDay()->toDateString(),
+                'reason' => 'Personal leave.',
+                'signature_name' => 'Jamie Rivera',
+                'signature_confirmed' => true,
+                'status' => $status,
+                'reviewed_pay_type' => $status === 'Approved' ? 'Paid' : null,
+                'reviewed_by' => $status === 'Approved' ? $hrManager->id : null,
+                'reviewed_at' => $status === 'Approved' ? now() : null,
+            ]);
+        };
+        $approvedRequest = $createRequest('Approved', '2026-01-12');
+        $pendingRequest = $createRequest('Submitted', '2026-01-13');
+        $entitlements = app(\App\Services\LeaveEntitlementService::class);
+
+        $balance = $entitlements->currentBalance($employee, Carbon::parse('2026-01-05'));
+        $this->assertSame(1.0, $balance['used']);
+        $this->assertSame(1.0, $balance['reserved']);
+        $this->assertSame(13.0, $balance['remaining']);
+
+        $this->actingAs($otherEmployee)
+            ->post(route('employee.leaves.cancellation.request', $approvedRequest->id))
+            ->assertNotFound();
+
+        foreach ([$approvedRequest, $pendingRequest] as $submission) {
+            $this->actingAs($employee)
+                ->post(route('employee.leaves.cancellation.request', $submission->id))
+                ->assertRedirect(route('employee.leaves', ['tab' => 'history']))
+                ->assertSessionHas('status', 'Your cancellation request was sent to HR. The leave remains active until HR approves it.');
+        }
+
+        $this->assertSame('Approved', $approvedRequest->fresh()->status);
+        $this->assertSame('Requested', $approvedRequest->fresh()->cancellation_status);
+        $this->assertSame('Submitted', $pendingRequest->fresh()->status);
+        $this->assertSame(13.0, $entitlements->currentBalance($employee, Carbon::parse('2026-01-05'))['remaining']);
+        $this->actingAs($employee)
+            ->get(route('employee.calendar', ['year' => 2026, 'month' => 1]))
+            ->assertOk()
+            ->assertSee('Vacation leave');
+
+        $this->actingAs($employee)
+            ->get(route('employee.leaves', ['tab' => 'history']))
+            ->assertOk()
+            ->assertSee('Cancellation awaiting HR')
+            ->assertSee('Your leave remains active and counts against your balance until HR approves cancellation.')
+            ->assertDontSee('Request cancellation');
+
+        $this->actingAs($hrManager)
+            ->get(route('admin.leaves'))
+            ->assertOk()
+            ->assertSee('Cancellation requests')
+            ->assertSee('Approve cancellation');
+
+        $this->actingAs($hrManager)
+            ->post(route('admin.leaves.cancellation.approve', $approvedRequest->id), [
+                'cancellation_remarks' => 'Approved before the leave date.',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('status', 'Cancellation approved. The leave has been removed and any reserved paid leave is available again.');
+
+        $balance = $entitlements->currentBalance($employee, Carbon::parse('2026-01-05'));
+        $this->assertSame('Cancelled', $approvedRequest->fresh()->status);
+        $this->assertSame('Approved', $approvedRequest->fresh()->cancellation_status);
+        $this->assertSame($hrManager->id, $approvedRequest->fresh()->cancellation_reviewed_by);
+        $this->assertSame(0.0, $balance['used']);
+        $this->assertSame(1.0, $balance['reserved']);
+        $this->assertSame(14.0, $balance['remaining']);
+
+        $this->actingAs($hrManager)
+            ->post(route('admin.leaves.cancellation.approve', $pendingRequest->id))
+            ->assertRedirect();
+
+        $balance = $entitlements->currentBalance($employee, Carbon::parse('2026-01-05'));
+        $this->assertSame('Cancelled', $pendingRequest->fresh()->status);
+        $this->assertSame(0.0, $balance['used']);
+        $this->assertSame(0.0, $balance['reserved']);
+        $this->assertSame(15.0, $balance['remaining']);
+        $this->actingAs($employee)
+            ->get(route('employee.leaves', ['tab' => 'history']))
+            ->assertOk()
+            ->assertSee('Cancelled')
+            ->assertSee('HR approved cancellation')
+            ->assertDontSee('Request cancellation');
+        $this->actingAs($employee)
+            ->get(route('employee.calendar', ['year' => 2026, 'month' => 1]))
+            ->assertOk()
+            ->assertDontSee('Vacation leave');
+        $this->assertDatabaseHas('audit_logs', [
+            'event_key' => 'leave_request.cancellation_approved',
+            'entity_type' => 'leave_request',
+            'entity_id' => (string) $approvedRequest->id,
+        ]);
+
+        Carbon::setTestNow();
+    }
+
+    public function test_leave_cancellation_must_be_requested_and_approved_before_it_starts(): void
+    {
+        Carbon::setTestNow('2026-01-02 09:00:00');
+        $hrManager = $this->createUser('HR Manager', 'hr@example.com', 'hr-manager');
+        $employee = $this->createUser('Jamie Rivera', 'jamie@example.com', 'employee', [
+            'worker_classification' => 'Regular',
+            'classification_effective_date' => '2026-01-01',
+        ]);
+        $createApprovedRequest = function (string $date) use ($employee, $hrManager): LeaveRequestSubmission {
+            return LeaveRequestSubmission::create([
+                'user_id' => $employee->id,
+                'profile_type' => 'Employee',
+                'employee_name' => 'Jamie Rivera',
+                'worker_classification' => 'Regular',
+                'classification_effective_date' => '2026-01-01',
+                'leave_type' => 'Vacation',
+                'pay_type' => 'Paid',
+                'date_filed' => '2026-01-01',
+                'start_date' => $date,
+                'end_date' => $date,
+                'number_of_days' => 1,
+                'day_allocations' => [$date => 1],
+                'return_date' => Carbon::parse($date)->addDay()->toDateString(),
+                'reason' => 'Personal leave.',
+                'signature_name' => 'Jamie Rivera',
+                'signature_confirmed' => true,
+                'status' => 'Approved',
+                'reviewed_pay_type' => 'Paid',
+                'reviewed_by' => $hrManager->id,
+                'reviewed_at' => now(),
+            ]);
+        };
+        $requestedCancellation = $createApprovedRequest('2026-01-03');
+        $sameDayLeave = $createApprovedRequest('2026-01-02');
+
+        $this->actingAs($employee)
+            ->post(route('employee.leaves.cancellation.request', $requestedCancellation->id))
+            ->assertRedirect();
+
+        Carbon::setTestNow('2026-01-03 09:00:00');
+        $this->actingAs($employee)
+            ->from(route('employee.leaves', ['tab' => 'history']))
+            ->post(route('employee.leaves.cancellation.request', $sameDayLeave->id))
+            ->assertSessionHasErrors('cancellation');
+
+        $this->actingAs($hrManager)
+            ->from(route('admin.leaves'))
+            ->post(route('admin.leaves.cancellation.approve', $requestedCancellation->id))
+            ->assertSessionHasErrors('cancellation');
+        $this->assertSame('Approved', $requestedCancellation->fresh()->status);
+        $this->assertSame('Requested', $requestedCancellation->fresh()->cancellation_status);
+
+        $this->actingAs($hrManager)
+            ->post(route('admin.leaves.cancellation.deny', $requestedCancellation->id), [
+                'cancellation_remarks' => 'The leave has already started.',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('status', 'Cancellation denied. The leave request remains active.');
+
+        $this->assertSame('Approved', $requestedCancellation->fresh()->status);
+        $this->assertSame('Denied', $requestedCancellation->fresh()->cancellation_status);
+        $this->assertSame('The leave has already started.', $requestedCancellation->fresh()->cancellation_remarks);
+        $this->actingAs($employee)
+            ->get(route('employee.leaves', ['tab' => 'history']))
+            ->assertOk()
+            ->assertSee('HR declined the cancellation. Your leave request remains active.');
+        $balance = app(\App\Services\LeaveEntitlementService::class)
+            ->currentBalance($employee, Carbon::parse('2026-01-03'));
+        $this->assertSame(2.0, $balance['used']);
+        $this->assertSame(13.0, $balance['remaining']);
+
+        Carbon::setTestNow();
     }
 
     public function test_leave_submission_rejects_invalid_date_ranges(): void

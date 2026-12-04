@@ -37,6 +37,11 @@ class LeaveRequestSubmission extends Model
         'reviewed_pay_type',
         'reviewed_by',
         'review_balance_snapshot',
+        'cancellation_status',
+        'cancellation_requested_at',
+        'cancellation_reviewed_at',
+        'cancellation_reviewed_by',
+        'cancellation_remarks',
     ];
 
     protected $casts = [
@@ -49,6 +54,8 @@ class LeaveRequestSubmission extends Model
         'signature_confirmed' => 'boolean',
         'reviewed_at' => 'datetime',
         'review_balance_snapshot' => 'array',
+        'cancellation_requested_at' => 'datetime',
+        'cancellation_reviewed_at' => 'datetime',
     ];
 
     public function user(): BelongsTo
@@ -59,5 +66,10 @@ class LeaveRequestSubmission extends Model
     public function reviewedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    public function cancellationReviewedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cancellation_reviewed_by');
     }
 }

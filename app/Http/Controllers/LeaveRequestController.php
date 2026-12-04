@@ -2,16 +2,16 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\LeaveRequestSubmission;
-use App\Models\CompanyHoliday;
 use App\Models\AuditLog;
+use App\Models\CompanyHoliday;
+use App\Models\LeaveRequestSubmission;
 use App\Models\User;
 use App\Services\LeaveEntitlementService;
 use Dompdf\Dompdf;
 use Dompdf\Options;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +20,9 @@ use Illuminate\View\View;
 
 class LeaveRequestController extends Controller
 {
-    public function __construct(private LeaveEntitlementService $entitlements) {}
+    public function __construct(private LeaveEntitlementService $entitlements)
+    {
+    }
 
     public function index(Request $request): View
     {
@@ -37,7 +39,7 @@ class LeaveRequestController extends Controller
             'balance' => $this->entitlements->currentBalance($user),
             'tab' => $tab,
             'leaveRequests' => $user->leaveRequestSubmissions()
-                ->with('reviewedBy')
+                ->with(['reviewedBy', 'cancellationReviewedBy'])
                 ->latest('date_filed')
                 ->latest('id')
                 ->get(),
@@ -224,6 +226,49 @@ class LeaveRequestController extends Controller
             ->with('submittedLeaveRequest', $submission->id);
     }
 
+    public function requestCancellation(Request $request, int $leaveRequest): RedirectResponse
+    {
+        $user = $request->user();
+        $this->authorizeEmployeeSelfService($user);
+
+        DB::transaction(function () use ($user, $leaveRequest): void {
+            $submission = $user->leaveRequestSubmissions()
+                ->lockForUpdate()
+                ->findOrFail($leaveRequest);
+
+            abort_unless(
+                in_array($submission->status, ['Submitted', 'Under Review', 'Approved'], true),
+                409,
+                'This leave request cannot be cancelled.',
+            );
+            abort_unless($submission->cancellation_status === null, 409, 'A cancellation request has already been made.');
+            if ($submission->start_date->lte(today())) {
+                throw ValidationException::withMessages([
+                    'cancellation' => 'Leave can only be cancelled before its start date.',
+                ]);
+            }
+
+            $submission->update([
+                'cancellation_status' => 'Requested',
+                'cancellation_requested_at' => now(),
+                'cancellation_reviewed_at' => null,
+                'cancellation_reviewed_by' => null,
+                'cancellation_remarks' => null,
+            ]);
+
+            AuditLog::create([
+                'actor_user_id' => $user->id,
+                'event_key' => 'leave_request.cancellation_requested',
+                'entity_type' => 'leave_request',
+                'entity_id' => (string) $submission->id,
+            ]);
+        });
+
+        return redirect()
+            ->route('employee.leaves', ['tab' => 'history'])
+            ->with('status', 'Your cancellation request was sent to HR. The leave remains active until HR approves it.');
+    }
+
     public function download(Request $request, int $leaveRequest): Response
     {
         $user = $request->user();
@@ -265,12 +310,13 @@ class LeaveRequestController extends Controller
         abort_unless(auth()->user()->hasPermission('leave_requests.view'), 403);
 
         $leaveRequests = LeaveRequestSubmission::query()
-            ->with(['user', 'reviewedBy'])
+            ->with(['user', 'reviewedBy', 'cancellationReviewedBy'])
             ->latest('date_filed')
             ->latest('id')
             ->paginate(20);
         $leaveRequests->getCollection()->each(function (LeaveRequestSubmission $submission): void {
-            if (in_array($submission->status, ['Submitted', 'Under Review'], true)) {
+            if (in_array($submission->status, ['Submitted', 'Under Review'], true)
+                && $submission->cancellation_status !== 'Requested') {
                 $submission->setAttribute(
                     'review_balance_impacts',
                     $this->entitlements->reviewBalanceImpacts($submission->user, $submission),
@@ -280,9 +326,14 @@ class LeaveRequestController extends Controller
 
         return view('admin.leaves', [
             'leaveRequests' => $leaveRequests,
-            'submittedCount' => LeaveRequestSubmission::where('status', 'Submitted')->count(),
-            'underReviewCount' => LeaveRequestSubmission::where('status', 'Under Review')->count(),
-            'decidedCount' => LeaveRequestSubmission::whereIn('status', ['Approved', 'Disapproved'])->count(),
+            'submittedCount' => LeaveRequestSubmission::where('status', 'Submitted')
+                ->where(fn ($query) => $query->whereNull('cancellation_status')->orWhere('cancellation_status', '!=', 'Requested'))
+                ->count(),
+            'underReviewCount' => LeaveRequestSubmission::where('status', 'Under Review')
+                ->where(fn ($query) => $query->whereNull('cancellation_status')->orWhere('cancellation_status', '!=', 'Requested'))
+                ->count(),
+            'cancellationCount' => LeaveRequestSubmission::where('cancellation_status', 'Requested')->count(),
+            'decidedCount' => LeaveRequestSubmission::whereIn('status', ['Approved', 'Disapproved', 'Cancelled'])->count(),
             'holidays' => CompanyHoliday::query()->orderBy('holiday_date')->get(),
             'canManageHolidays' => auth()->user()->hasPermission('employees.manage'),
             'canReviewLeaves' => auth()->user()->hasPermission('leave_requests.approve'),
@@ -321,6 +372,88 @@ class LeaveRequestController extends Controller
         );
     }
 
+    public function approveCancellation(Request $request, int $leaveRequest): RedirectResponse
+    {
+        abort_unless($request->user()->hasPermission('leave_requests.approve'), 403);
+        $data = $request->validate([
+            'cancellation_remarks' => ['nullable', 'string', 'max:3000'],
+        ]);
+
+        return $this->reviewCancellation(
+            $request,
+            $leaveRequest,
+            'Approved',
+            isset($data['cancellation_remarks']) ? trim($data['cancellation_remarks']) : null,
+        );
+    }
+
+    public function denyCancellation(Request $request, int $leaveRequest): RedirectResponse
+    {
+        abort_unless($request->user()->hasPermission('leave_requests.approve'), 403);
+        $data = $request->validate([
+            'cancellation_remarks' => ['required', 'string', 'max:3000'],
+        ]);
+
+        return $this->reviewCancellation(
+            $request,
+            $leaveRequest,
+            'Denied',
+            trim($data['cancellation_remarks']),
+        );
+    }
+
+    private function reviewCancellation(
+        Request $request,
+        int $leaveRequest,
+        string $decision,
+        ?string $remarks,
+    ): RedirectResponse {
+        abort_unless($request->user()->hasPermission('leave_requests.approve'), 403);
+
+        DB::transaction(function () use ($request, $leaveRequest, $decision, $remarks): void {
+            $submission = LeaveRequestSubmission::query()
+                ->lockForUpdate()
+                ->findOrFail($leaveRequest);
+            abort_unless($submission->cancellation_status === 'Requested', 409);
+            abort_unless(
+                in_array($submission->status, ['Submitted', 'Under Review', 'Approved'], true),
+                409,
+                'This leave request is no longer eligible for cancellation.',
+            );
+
+            User::query()->lockForUpdate()->findOrFail($submission->user_id);
+            if ($decision === 'Approved' && $submission->start_date->lte(today())) {
+                throw ValidationException::withMessages([
+                    'cancellation' => 'A cancellation can only be approved before the leave start date.',
+                ]);
+            }
+
+            $reviewedAt = now();
+            $submission->update([
+                'status' => $decision === 'Approved' ? 'Cancelled' : $submission->status,
+                'cancellation_status' => $decision,
+                'cancellation_reviewed_at' => $reviewedAt,
+                'cancellation_reviewed_by' => $request->user()->id,
+                'cancellation_remarks' => $remarks,
+            ]);
+            AuditLog::create([
+                'actor_user_id' => $request->user()->id,
+                'event_key' => $decision === 'Approved'
+                    ? 'leave_request.cancellation_approved'
+                    : 'leave_request.cancellation_denied',
+                'entity_type' => 'leave_request',
+                'entity_id' => (string) $submission->id,
+            ]);
+        });
+
+        return back()->with(
+            'status',
+            $decision === 'Approved'
+                ? 'Cancellation approved. The leave has been removed and any reserved paid leave is available again.'
+                : 'Cancellation denied. The leave request remains active.',
+        );
+    }
+
     private function decide(
         Request $request,
         int $leaveRequest,
@@ -335,6 +468,7 @@ class LeaveRequestController extends Controller
                 ->lockForUpdate()
                 ->findOrFail($leaveRequest);
             abort_unless(in_array($submission->status, ['Submitted', 'Under Review'], true), 409);
+            abort_unless($submission->cancellation_status !== 'Requested', 409, 'Resolve the cancellation request first.');
 
             $user = User::query()->lockForUpdate()->findOrFail($submission->user_id);
             $balanceImpact = $this->entitlements->reviewBalanceImpacts($user, $submission);

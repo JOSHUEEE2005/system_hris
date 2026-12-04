@@ -7,6 +7,11 @@
     @if (session('status'))
         <p class="leave-flash" role="status">{{ session('status') }}</p>
     @endif
+    @if ($tab === 'history' && $errors->any())
+        <div class="leave-form-errors" role="alert">
+            @foreach ($errors->all() as $error)<p>{{ $error }}</p>@endforeach
+        </div>
+    @endif
 
     <nav class="leave-tabs" aria-label="Leave request pages">
         <a class="{{ $tab === 'file' ? 'active' : '' }}" href="{{ route('employee.leaves', ['tab' => 'file']) }}">New request</a>
@@ -231,12 +236,22 @@
                 <div class="leave-submission-list">
                     @foreach ($leaveRequests as $leaveRequest)
                         @php
-                            $isFinal = in_array($leaveRequest->status, ['Approved', 'Disapproved'], true);
+                            $isFinal = in_array($leaveRequest->status, ['Approved', 'Disapproved', 'Cancelled'], true);
                             $isUnderReview = $leaveRequest->status === 'Under Review';
+                            $canRequestCancellation = in_array($leaveRequest->status, ['Submitted', 'Under Review', 'Approved'], true)
+                                && $leaveRequest->cancellation_status === null
+                                && $leaveRequest->start_date->isAfter(today());
+                            $finalizedAt = $leaveRequest->status === 'Cancelled'
+                                ? $leaveRequest->cancellation_reviewed_at
+                                : $leaveRequest->reviewed_at;
+                            $finalReviewer = $leaveRequest->status === 'Cancelled'
+                                ? $leaveRequest->cancellationReviewedBy
+                                : $leaveRequest->reviewedBy;
                             $statusLabel = match ($leaveRequest->status) {
                                 'Under Review' => 'Under review',
                                 'Approved' => 'Approved',
                                 'Disapproved' => 'Disapproved',
+                                'Cancelled' => 'Cancelled',
                                 default => 'Submitted to HR',
                             };
                         @endphp
@@ -247,11 +262,14 @@
                                     <div class="leave-submission-title">
                                         <h3>{{ $leaveRequest->leave_type }} leave</h3>
                                         <span class="leave-status-badge {{ strtolower(str_replace(' ', '-', $leaveRequest->status)) }}">{{ $statusLabel }}</span>
+                                        @if ($leaveRequest->cancellation_status === 'Requested')
+                                            <span class="leave-status-badge cancellation-requested">Cancellation awaiting HR</span>
+                                        @endif
                                     </div>
                                     <p>{{ $leaveRequest->start_date->format('M j, Y') }} – {{ $leaveRequest->end_date->format('M j, Y') }} <span>·</span> {{ $leaveRequest->number_of_days }} {{ (float) $leaveRequest->number_of_days === 1.0 ? 'day' : 'days' }}</p>
                                     <small>
                                         Filed {{ $leaveRequest->date_filed->format('M j, Y') }} ·
-                                        {{ $leaveRequest->status === 'Approved' ? 'Final pay type: '.($leaveRequest->reviewed_pay_type ?? $leaveRequest->pay_type) : 'Requested pay type: '.$leaveRequest->pay_type }}
+                                        {{ in_array($leaveRequest->status, ['Approved', 'Cancelled'], true) ? 'Final pay type: '.($leaveRequest->reviewed_pay_type ?? $leaveRequest->pay_type) : 'Requested pay type: '.$leaveRequest->pay_type }}
                                     </small>
                                 </div>
                             </div>
@@ -273,16 +291,34 @@
                                             <div>
                                                 <strong>{{ $isFinal ? $statusLabel : 'Decision' }}</strong>
                                                 <small>
-                                                    {{ $isFinal ? 'Updated '.($leaveRequest->reviewed_at?->format('M j, Y g:i A') ?? 'by the reviewer') : 'A decision will appear here when available.' }}
-                                                    @if ($isFinal && $leaveRequest->reviewedBy) · Reviewed by {{ $leaveRequest->reviewedBy->name }}@endif
+                                                    {{ $isFinal ? 'Updated '.($finalizedAt?->format('M j, Y g:i A') ?? 'by the reviewer') : 'A decision will appear here when available.' }}
+                                                    @if ($isFinal && $finalReviewer) · Reviewed by {{ $finalReviewer->name }}@endif
                                                 </small>
                                             </div>
                                         </li>
                                     </ol>
+                                    @if ($leaveRequest->cancellation_status === 'Requested')
+                                        <p class="leave-cancellation-note">Your leave remains active and counts against your balance until HR approves cancellation.</p>
+                                    @elseif ($leaveRequest->cancellation_status === 'Denied')
+                                        <p class="leave-cancellation-note denied">HR declined the cancellation. Your leave request remains active.</p>
+                                    @elseif ($leaveRequest->status === 'Cancelled')
+                                        <p class="leave-cancellation-note">HR approved cancellation{{ $leaveRequest->cancellationReviewedBy ? ' · '.$leaveRequest->cancellationReviewedBy->name : '' }}. Any reserved paid leave is available again.</p>
+                                    @elseif (in_array($leaveRequest->status, ['Submitted', 'Under Review', 'Approved'], true) && ! $canRequestCancellation)
+                                        <p class="leave-cancellation-note denied">Leave can only be cancelled before its start date.</p>
+                                    @endif
                                     @if ($leaveRequest->review_remarks)
                                         <p class="leave-review-remarks"><strong>Reviewer remarks:</strong> {{ $leaveRequest->review_remarks }}</p>
                                     @endif
+                                    @if ($leaveRequest->cancellation_remarks)
+                                        <p class="leave-review-remarks"><strong>Cancellation review:</strong> {{ $leaveRequest->cancellation_remarks }}</p>
+                                    @endif
                                 </details>
+                                @if ($canRequestCancellation)
+                                    <form method="POST" action="{{ route('employee.leaves.cancellation.request', $leaveRequest->id) }}" onsubmit="return confirm('Send HR a request to cancel this leave? It will remain active until HR approves.');">
+                                        @csrf
+                                        <button class="leave-cancel-button" type="submit">Request cancellation</button>
+                                    </form>
+                                @endif
                             </div>
                         </article>
                     @endforeach
