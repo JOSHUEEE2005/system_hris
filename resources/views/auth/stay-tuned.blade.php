@@ -47,11 +47,26 @@
             <div
                 class="employee-progress-track"
                 role="progressbar"
-                aria-label="Completed or approved contracts"
+                aria-label="Contract progress by status"
                 aria-valuemin="0"
                 aria-valuemax="100"
                 aria-valuenow="{{ $progressPercent }}"
-            ><span style="width: {{ $progressPercent }}%"></span></div>
+                aria-valuetext="{{ $completedContracts }} complete, {{ $needsAction }} needs action, {{ $awaitingHrReview }} with HR"
+            >
+                @if ($totalContracts > 0)
+                    @if ($completedContracts > 0)
+                        <span class="employee-progress-segment complete" style="flex: {{ $completedContracts }} 1 0%"></span>
+                    @endif
+                    @if ($needsAction > 0)
+                        <span class="employee-progress-segment action" style="flex: {{ $needsAction }} 1 0%"></span>
+                    @endif
+                    @if ($awaitingHrReview > 0)
+                        <span class="employee-progress-segment review" style="flex: {{ $awaitingHrReview }} 1 0%"></span>
+                    @endif
+                @else
+                    <span class="employee-progress-segment empty"></span>
+                @endif
+            </div>
             <div class="employee-progress-stats">
                 <div><span class="employee-status-dot complete"></span><span>Complete</span><strong>{{ $completedContracts }}</strong></div>
                 <div><span class="employee-status-dot action"></span><span>Needs your action</span><strong>{{ $needsAction }}</strong></div>
@@ -349,14 +364,19 @@
         .employee-progress-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
         .employee-progress-header .employee-dashboard-eyebrow{margin-bottom:3px}.employee-progress-header h2,.employee-contracts-header h2{margin:0;color:#142c4e;font-family:Manrope,sans-serif;font-size:16px;letter-spacing:-.02em}
         .employee-progress-header p:not(.employee-dashboard-eyebrow){margin:3px 0 0;color:#71889a;font-size:10px}
-        .employee-progress-percent{display:grid;width:58px;height:58px;flex:none;place-items:center;border-radius:50%;background:conic-gradient(#17835d var(--progress),#e5ecef var(--progress));font-family:Manrope,sans-serif;font-size:14px;line-height:1}
+        .employee-progress-percent{display:grid;width:58px;height:58px;flex:none;place-items:center;border-radius:50%;background:conic-gradient(#2e8b62 0 var(--progress),#cdb05f var(--progress) 100%);font-family:Manrope,sans-serif;font-size:14px;line-height:1}
         .employee-progress-value{display:flex;width:48px;height:48px;align-items:center;justify-content:center;gap:1px;border-radius:50%;background:#fff;color:#17835d}
         .employee-progress-value small{font-size:9px}
-        .employee-progress-track{height:8px;margin:10px 0 8px;overflow:hidden;border-radius:999px;background:#e8edf1}.employee-progress-track span{display:block;height:100%;border-radius:inherit;background:#17835d;transition:width .25s ease}
+        .employee-progress-track{display:flex;height:8px;gap:3px;margin:10px 0 8px;overflow:hidden;border-radius:999px;background:#e8edf1}
+        .employee-progress-segment{display:block;height:100%;min-width:0;border-radius:999px;transition:flex-grow .25s ease}
+        .employee-progress-segment.empty{flex:1;background:#e8edf1}
+        .employee-progress-segment.complete{background:#2e8b62}
+        .employee-progress-segment.action{background:#cdb05f}
+        .employee-progress-segment.review{background:#356b9b}
         .employee-progress-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding-top:7px;border-top:1px solid #edf1f4}
         .employee-progress-stats>div{display:grid;grid-template-columns:8px minmax(0,1fr) auto;align-items:center;gap:5px;color:#526b7c;font-size:10px}
         .employee-progress-stats strong{color:#173c56;font-size:12px}
-        .employee-status-dot{width:7px;height:7px;border-radius:50%;background:#94a3b8}.employee-status-dot.complete{background:#17835d}.employee-status-dot.action{background:#d39a1e}.employee-status-dot.review{background:#d46b2d}
+        .employee-status-dot{width:7px;height:7px;border-radius:50%;background:#94a3b8}.employee-status-dot.complete{background:#2e8b62}.employee-status-dot.action{background:#cdb05f}.employee-status-dot.review{background:#356b9b}
         .employee-next-step{display:flex;min-width:0;flex-direction:column;align-items:flex-start;justify-content:center;border-left:1px solid #e5ebef;padding:5px 0 5px 15px}
         .employee-next-step .employee-dashboard-eyebrow{color:#07558a}
         .employee-next-step h2{margin:1px 0 0;color:#142c4e;font-family:Manrope,sans-serif;font-size:15px;line-height:1.35}
@@ -458,7 +478,7 @@
         @media(max-width:850px){.employee-dashboard-overview,.employee-dashboard-lower{grid-template-columns:1fr}.employee-next-step{border-top:1px solid #e5ebef;border-left:0;padding:12px 0 0}.employee-dashboard-sidebar{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.employee-hr-operations{grid-column:1/-1}}
         @media(max-width:760px){.employee-contract-dialog{width:calc(100vw - 18px);height:calc(100vh - 18px);max-height:calc(100vh - 18px);border-radius:11px}.employee-contract-modal-layout{grid-template-columns:1fr;overflow-y:auto}.employee-contract-preview-pane{height:42vh;min-height:260px;border-right:0;border-bottom:1px solid #e0e8ed}.employee-contract-modal-details{overflow:visible}}
         @media(max-width:640px){.employee-dashboard .sa-head.employee-dashboard-hero{min-height:0;padding:12px;gap:8px}.employee-dashboard-hero:after{right:-70px}.employee-dashboard-hero-action{max-width:48%;font-size:9px;text-align:center}.employee-dashboard-intro{line-height:1.45}.employee-dashboard-overview,.employee-contracts-card{padding:12px}.employee-progress-stats{grid-template-columns:1fr;gap:8px}.employee-contract-list{grid-template-columns:1fr}.employee-dashboard-sidebar{grid-template-columns:1fr}.employee-hr-operations{grid-column:auto}.employee-milestone-status{font-size:7px;padding:3px 5px}.employee-contract-dialog .contract-modal-header{gap:10px;padding:12px}.employee-contract-dialog .contract-modal-header h2{font-size:16px}.employee-contract-modal-details{padding:12px}}
-        @media(prefers-reduced-motion:reduce){.employee-progress-track span{transition:none}.employee-action-item{transition:none}}
+        @media(prefers-reduced-motion:reduce){.employee-progress-segment{transition:none}.employee-action-item{transition:none}}
         </style>
     </div>
 </x-admin-layout>
