@@ -384,9 +384,9 @@
         .employee-next-step-link{display:inline-flex;align-items:center;margin-top:8px;color:#07558a;font-size:10px;font-weight:800}
         .employee-next-step-link:hover{text-decoration:underline}
         .employee-dashboard-lower{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(250px,.82fr);align-items:start;gap:12px}
-        .employee-dashboard-sidebar{display:grid;min-width:0;gap:12px}
+        .employee-dashboard-sidebar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;align-items:start;gap:12px}
         .employee-contracts-card{padding:13px 15px}
-        .employee-action-center{display:flex;min-width:0;flex-direction:column;padding:14px}
+        .employee-action-center{display:flex;grid-column:1/-1;min-width:0;flex-direction:column;padding:14px}
         .employee-action-center-header{display:flex;align-items:center;justify-content:space-between;gap:8px}
         .employee-action-center h2{margin:0;color:#142c4e;font-family:Manrope,sans-serif;font-size:15px;letter-spacing:-.02em}
         .employee-action-count{flex:none;border-radius:999px;background:#fff5df;padding:4px 8px;color:#805d10;font-size:9px;font-weight:800}
@@ -475,7 +475,7 @@
         .employee-contract-dialog .contract-response-panel{margin-top:10px;padding:9px}
         .employee-contract-dialog .contract-response-form input[type=file]{font-size:9px}
         .employee-contract-dialog .contract-response-form small{line-height:1.4}
-        @media(max-width:850px){.employee-dashboard-overview,.employee-dashboard-lower{grid-template-columns:1fr}.employee-next-step{border-top:1px solid #e5ebef;border-left:0;padding:12px 0 0}.employee-dashboard-sidebar{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.employee-hr-operations{grid-column:1/-1}}
+        @media(max-width:850px){.employee-dashboard-overview,.employee-dashboard-lower{grid-template-columns:1fr}.employee-next-step{border-top:1px solid #e5ebef;border-left:0;padding:12px 0 0}.employee-dashboard-sidebar{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
         @media(max-width:760px){.employee-contract-dialog{width:calc(100vw - 18px);height:calc(100vh - 18px);max-height:calc(100vh - 18px);border-radius:11px}.employee-contract-modal-layout{grid-template-columns:1fr;overflow-y:auto}.employee-contract-preview-pane{height:42vh;min-height:260px;border-right:0;border-bottom:1px solid #e0e8ed}.employee-contract-modal-details{overflow:visible}}
         @media(max-width:640px){.employee-dashboard .sa-head.employee-dashboard-hero{min-height:0;padding:12px;gap:8px}.employee-dashboard-hero:after{right:-70px}.employee-dashboard-hero-action{max-width:48%;font-size:9px;text-align:center}.employee-dashboard-intro{line-height:1.45}.employee-dashboard-overview,.employee-contracts-card{padding:12px}.employee-progress-stats{grid-template-columns:1fr;gap:8px}.employee-contract-list{grid-template-columns:1fr}.employee-dashboard-sidebar{grid-template-columns:1fr}.employee-hr-operations{grid-column:auto}.employee-milestone-status{font-size:7px;padding:3px 5px}.employee-contract-dialog .contract-modal-header{gap:10px;padding:12px}.employee-contract-dialog .contract-modal-header h2{font-size:16px}.employee-contract-modal-details{padding:12px}}
         @media(prefers-reduced-motion:reduce){.employee-progress-segment{transition:none}.employee-action-item{transition:none}}
