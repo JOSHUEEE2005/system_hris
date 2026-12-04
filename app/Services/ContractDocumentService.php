@@ -710,6 +710,7 @@ PY;
             $html .= '<p class="converted-pdf-text" '
                 .'data-pdf-x="'.number_format(max(0, (float) ($item['x'] ?? 0)), 2, '.', '').'" '
                 .'data-pdf-y="'.number_format($itemY, 2, '.', '').'" '
+                .'data-pdf-width="'.number_format(max(0, (float) ($item['width'] ?? 0)), 2, '.', '').'" '
                 .'data-pdf-height="'.number_format(max(0, (float) ($item['height'] ?? 0)), 2, '.', '').'">'
                 .$text.'</p>';
             $previousBottom = max($previousBottom, $itemY + max(0, (float) ($item['height'] ?? 0)));
@@ -1449,7 +1450,7 @@ PY;
 
                 continue;
             }
-            if (($tag === 'p' && in_array($name, ['data-pdf-x', 'data-pdf-y', 'data-pdf-height'], true)
+            if (($tag === 'p' && in_array($name, ['data-pdf-x', 'data-pdf-y', 'data-pdf-width', 'data-pdf-height'], true)
                     || $tag === 'img' && $name === 'data-pdf-y')
                 && preg_match('/^\d{1,5}(?:\.\d{1,2})?$/D', $value)) {
                 $element->setAttribute($name, $value);
@@ -1940,11 +1941,15 @@ PY;
                 $indent = is_numeric($child->getAttribute('data-pdf-x'))
                     ? max(0, (int) round((float) $child->getAttribute('data-pdf-x') * 20) - $imageRight)
                     : $cellIndent;
+                $width = is_numeric($child->getAttribute('data-pdf-width'))
+                    ? max(0, (int) round((float) $child->getAttribute('data-pdf-width') * 20))
+                    : $this->estimateWordTextWidth($child->textContent);
                 $textItems[] = [
                     'node' => $child,
                     'top' => $top,
                     'height' => $height,
                     'indent' => $indent,
+                    'width' => $width,
                     'order' => $sourceOrder++,
                 ];
                 $previousBottom = max($previousBottom, $top + $height);
@@ -1955,16 +1960,38 @@ PY;
         usort($textItems, static function (array $left, array $right): int {
             return ($left['top'] <=> $right['top']) ?: ($left['order'] <=> $right['order']);
         });
+        $lines = [];
+        foreach ($textItems as $item) {
+            $lastLineIndex = count($lines) - 1;
+            $sameLine = false;
+            if ($lastLineIndex >= 0) {
+                $line = $lines[$lastLineIndex];
+                $itemBottom = $item['top'] + $item['height'];
+                $baselineTolerance = max(1.5, min($line['height'], $item['height']) * 0.2);
+                $sameLine = abs($line['bottom'] - $itemBottom) <= $baselineTolerance;
+            }
+            if (! $sameLine) {
+                $lines[] = [
+                    'top' => $item['top'],
+                    'height' => $item['height'],
+                    'bottom' => $item['top'] + $item['height'],
+                    'items' => [$item],
+                ];
+
+                continue;
+            }
+            $lines[$lastLineIndex]['top'] = min($lines[$lastLineIndex]['top'], $item['top']);
+            $lines[$lastLineIndex]['height'] = max($lines[$lastLineIndex]['height'], $item['height']);
+            $lines[$lastLineIndex]['bottom'] = max($lines[$lastLineIndex]['bottom'], $item['top'] + $item['height']);
+            $lines[$lastLineIndex]['items'][] = $item;
+        }
+
         $textContent = '';
         $previousBottom = 0.0;
-        foreach ($textItems as $item) {
-            $beforeSpacing = max(0, (int) round(($item['top'] - $previousBottom) * 20));
-            $textContent .= $this->renderWordBlock($item['node'], [
-                'fontSize' => 20,
-                'leftIndent' => $item['indent'],
-                'beforeSpacing' => $beforeSpacing,
-            ]);
-            $previousBottom = max($previousBottom, $item['top'] + $item['height']);
+        foreach ($lines as $line) {
+            $beforeSpacing = max(0, (int) round(($line['top'] - $previousBottom) * 20));
+            $textContent .= $this->renderWordPdfHeaderLine($line['items'], $beforeSpacing);
+            $previousBottom = max($previousBottom, $line['bottom']);
         }
         if ($textContent === '') {
             $textContent = '<w:p/>';
@@ -1974,6 +2001,50 @@ PY;
             .'<w:gridSpan w:val="'.$span.'"/></w:tcPr>'.$textContent.'</w:tc>';
 
         return '<w:tr>'.$cells.'</w:tr>';
+    }
+
+    private function renderWordPdfHeaderLine(array $items, int $beforeSpacing): string
+    {
+        usort($items, static function (array $left, array $right): int {
+            return ($left['indent'] <=> $right['indent']) ?: ($left['order'] <=> $right['order']);
+        });
+        $tabPositions = [];
+        $content = '';
+        $currentPosition = 0;
+        foreach ($items as $item) {
+            if ($item['indent'] > $currentPosition + 20) {
+                $tabPositions[$item['indent']] = true;
+                $content .= '<w:r><w:tab/></w:r>';
+                $currentPosition = $item['indent'];
+            }
+            $content .= $this->renderWordInline($item['node'], ['fontSize' => 20]);
+            $currentPosition = max($currentPosition, $item['indent'] + $item['width']);
+        }
+
+        $tabs = '';
+        if ($tabPositions !== []) {
+            $tabStops = array_keys($tabPositions);
+            sort($tabStops, SORT_NUMERIC);
+            $tabs = '<w:tabs>';
+            foreach ($tabStops as $tabStop) {
+                $tabs .= '<w:tab w:val="left" w:pos="'.$tabStop.'"/>';
+            }
+            $tabs .= '</w:tabs>';
+        }
+        $spacing = '<w:spacing'.($beforeSpacing > 0 ? ' w:before="'.$beforeSpacing.'"' : '').' w:after="0"/>';
+
+        return '<w:p><w:pPr>'.$tabs.$spacing.'</w:pPr>'.$content.'</w:p>';
+    }
+
+    private function estimateWordTextWidth(string $text): int
+    {
+        $maximumCharacters = 0;
+        foreach (preg_split('/\R/u', $text) ?: [] as $line) {
+            preg_match_all('/./us', $line, $characters);
+            $maximumCharacters = max($maximumCharacters, count($characters[0]));
+        }
+
+        return $maximumCharacters * 100;
     }
 
     private function renderWordInline(DOMNode $parent, array $format = []): string

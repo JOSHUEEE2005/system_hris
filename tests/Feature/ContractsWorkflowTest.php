@@ -481,6 +481,8 @@ class ContractsWorkflowTest extends TestCase
                 ],
                 ['y' => 48.4, 'x' => 455.3, 'width' => 100, 'height' => 11.8, 'text' => 'ANNEX A'],
                 ['y' => 75.54, 'x' => 428.2, 'width' => 100, 'height' => 11.8, 'text' => 'WELCOME LETTER'],
+                ['y' => 90, 'x' => 428.2, 'width' => 18, 'height' => 11.8, 'text' => 'FOR'],
+                ['y' => 90, 'x' => 455.3, 'width' => 10, 'height' => 11.8, 'text' => 'M'],
                 ['y' => 158.6, 'x' => 79.2, 'width' => 130, 'height' => 13, 'text' => 'Recipient'],
             ],
         ]]);
@@ -515,8 +517,8 @@ class ContractsWorkflowTest extends TestCase
         $this->assertStringContainsString('Recipient', $documentXml);
         $this->assertStringContainsString('<w:gridSpan w:val="3"/>', $documentXml);
         $this->assertStringContainsString('<w:tcW w:w="4404" w:type="dxa"/>', $documentXml);
-        $this->assertStringContainsString('<w:ind w:left="728"/>', $documentXml);
-        $this->assertStringContainsString('<w:ind w:left="1270"/>', $documentXml);
+        $this->assertStringContainsString('<w:tab w:val="left" w:pos="728"/>', $documentXml);
+        $this->assertStringContainsString('<w:tab w:val="left" w:pos="1270"/>', $documentXml);
         $this->assertStringContainsString('<w:spacing w:before="394" w:after="0"/>', $documentXml);
         $this->assertStringContainsString('<w:sz w:val="20"/>', $documentXml);
         $annexPosition = strpos($documentXml, 'ANNEX A');
@@ -524,6 +526,7 @@ class ContractsWorkflowTest extends TestCase
         $this->assertNotFalse($annexPosition);
         $this->assertNotFalse($welcomePosition);
         $this->assertLessThan($welcomePosition, $annexPosition);
+        $this->assertContains('FORM', $this->wordParagraphTexts($documentXml));
 
         $legacyHtml = preg_replace('/\s+data-pdf-[a-z-]+="[^"]*"/', '', $html);
         $this->assertIsString($legacyHtml);
@@ -545,6 +548,20 @@ class ContractsWorkflowTest extends TestCase
         $this->assertNotFalse($legacyAnnexPosition);
         $this->assertNotFalse($legacyWelcomePosition);
         $this->assertLessThan($legacyWelcomePosition, $legacyAnnexPosition);
+        $this->assertContains('FORM', $this->wordParagraphTexts($legacyXml));
+    }
+
+    private function wordParagraphTexts(string $documentXml): array
+    {
+        $document = new \DOMDocument();
+        $this->assertTrue($document->loadXML($documentXml));
+        $xpath = new \DOMXPath($document);
+        $xpath->registerNamespace('w', 'http://schemas.openxmlformats.org/wordprocessingml/2006/main');
+
+        return array_map(
+            static fn (\DOMNode $paragraph): string => trim($paragraph->textContent),
+            iterator_to_array($xpath->query('//w:p')),
+        );
     }
 
     public function test_hr_can_send_a_private_file_and_recipient_downloads_are_tracked_as_opened(): void
