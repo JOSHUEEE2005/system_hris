@@ -187,12 +187,32 @@ from collections import Counter
 from statistics import median
 import pymupdf
 
+def pdf_font_family(font_name):
+    name = str(font_name or "").split("+")[-1]
+    for suffix in (
+        "-BoldItalic", "-BoldOblique", "-SemiBold", "-Bold", "-Italic",
+        "-Oblique", "-Regular", "-Medium", "-Book", "-Light",
+    ):
+        if name.endswith(suffix):
+            name = name[:-len(suffix)]
+            break
+    aliases = {
+        "ArialMT": "Arial",
+        "DejaVuSans": "DejaVu Sans",
+        "DejaVuSerif": "DejaVu Serif",
+        "LiberationSans": "Liberation Sans",
+        "LiberationSerif": "Liberation Serif",
+        "TimesNewRomanPSMT": "Times New Roman",
+    }
+    return aliases.get(name, name) or "DejaVu Sans"
+
 document = pymupdf.open(sys.argv[1])
 pages = []
 for page in document:
     found = page.find_tables()
     drawings = page.get_drawings()
     images = page.get_image_info(xrefs=True)
+    text_blocks = page.get_text("dict", sort=True)["blocks"]
     small_image_counts = Counter(
         image["xref"]
         for image in images
@@ -330,6 +350,18 @@ for page in document:
                 text = page.get_textbox(cell_rect).strip()
                 if not text and row_index < len(extracted) and column_index < len(extracted[row_index]):
                     text = extracted[row_index][column_index] or ""
+                clipped_spans = [
+                    span
+                    for block in text_blocks
+                    if "lines" in block
+                    for line in block["lines"]
+                    for span in line["spans"]
+                    if (span.get("text") or "").strip()
+                    and cell_rect.contains(pymupdf.Point(
+                        (span["bbox"][0] + span["bbox"][2]) / 2,
+                        (span["bbox"][1] + span["bbox"][3]) / 2,
+                    ))
+                ]
                 for image in checkbox_images:
                     image_rect = pymupdf.Rect(image["bbox"])
                     image_center = pymupdf.Point(
@@ -339,7 +371,16 @@ for page in document:
                     if cell_rect.contains(image_center):
                         # Repeated small images in table cells are checkbox marks.
                         text = (text + " ☐").strip()
-                cells.append({"rect": list(cell), "text": text})
+                cell_data = {"rect": list(cell), "text": text}
+                if clipped_spans:
+                    cell_data["font_size"] = median(span.get("size", 6) for span in clipped_spans)
+                    font_families = [
+                        pdf_font_family(span.get("font"))
+                        for span in clipped_spans
+                    ]
+                    if font_families:
+                        cell_data["font_family"] = Counter(font_families).most_common(1)[0][0]
+                cells.append(cell_data)
             rows.append(cells)
             if cell_rectangles:
                 row_top = median(rect.y0 for rect in cell_rectangles)
@@ -350,7 +391,7 @@ for page in document:
 
     table_boxes = [pymupdf.Rect(table["bbox"]) for table in tables]
     blocks = []
-    for block in page.get_text("dict", sort=True)["blocks"]:
+    for block in text_blocks:
         if "lines" not in block:
             continue
         visible_spans = []
@@ -384,6 +425,11 @@ for page in document:
             "width": bounds.width,
             "height": bounds.height,
             "font_size": median(span.get("size", 10) for span in visible_spans),
+            "font_family": Counter([
+                family
+                for family in (pdf_font_family(span.get("font")) for span in visible_spans)
+                if family
+            ]).most_common(1)[0][0],
             "text": text,
         })
 
@@ -557,8 +603,14 @@ PY;
                     $left = max(0, min(100, (float) $item['x'] / $pageWidth * 100));
                     $width = max(1, min(100 - $left, (float) ($item['width'] ?? $pageWidth) / $pageWidth * 100));
                     $fontSize = max(0, (float) ($item['font_size'] ?? 10));
+                    $fontFamily = (string) ($item['font_family'] ?? 'DejaVu Sans');
+                    if (! preg_match('/^[A-Za-z0-9 _-]{1,60}$/D', $fontFamily)) {
+                        $fontFamily = 'DejaVu Sans';
+                    }
                     $html .= '<p class="converted-pdf-text" data-pdf-font-size="'
-                        .number_format($fontSize, 2, '.', '').'" style="margin-left:'.$left.'%;width:'.$width.'%">'
+                        .number_format($fontSize, 2, '.', '').'" data-pdf-font-family="'
+                        .htmlspecialchars($fontFamily, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
+                        .'" style="margin-left:'.$left.'%;width:'.$width.'%">'
                         .$text.'</p>';
                 }
 
@@ -711,12 +763,17 @@ PY;
                 $html .= '<p class="converted-pdf-spacer" style="margin-top:'.number_format($gap, 2, '.', '').'pt"></p>';
             }
             $text = nl2br(htmlspecialchars((string) $item['text'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), false);
+            $fontFamily = (string) ($item['font_family'] ?? 'DejaVu Sans');
+            if (! preg_match('/^[A-Za-z0-9 _-]{1,60}$/D', $fontFamily)) {
+                $fontFamily = 'DejaVu Sans';
+            }
             $html .= '<p class="converted-pdf-text" '
                 .'data-pdf-x="'.number_format(max(0, (float) ($item['x'] ?? 0)), 2, '.', '').'" '
                 .'data-pdf-y="'.number_format($itemY, 2, '.', '').'" '
                 .'data-pdf-width="'.number_format(max(0, (float) ($item['width'] ?? 0)), 2, '.', '').'" '
                 .'data-pdf-height="'.number_format(max(0, (float) ($item['height'] ?? 0)), 2, '.', '').'" '
-                .'data-pdf-font-size="'.number_format(max(0, (float) ($item['font_size'] ?? 10)), 2, '.', '').'">'
+                .'data-pdf-font-size="'.number_format(max(0, (float) ($item['font_size'] ?? 10)), 2, '.', '').'" '
+                .'data-pdf-font-family="'.htmlspecialchars($fontFamily, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'">'
                 .$text.'</p>';
             $previousBottom = max($previousBottom, $itemY + max(0, (float) ($item['height'] ?? 0)));
         }
@@ -879,8 +936,18 @@ PY;
                 $hasCheckbox = str_contains($text, "\u{2610}");
                 $escapedText = nl2br(htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), false);
                 $class = $hasCheckbox ? 'converted-pdf-checkbox-cell' : $class;
+                $fontAttributes = '';
+                if (is_numeric($cell['font_size'] ?? null) && (float) $cell['font_size'] > 0) {
+                    $fontAttributes .= ' data-pdf-font-size="'
+                        .number_format((float) $cell['font_size'], 2, '.', '').'"';
+                }
+                $fontFamily = (string) ($cell['font_family'] ?? '');
+                if (preg_match('/^[A-Za-z0-9 _-]{1,60}$/D', $fontFamily)) {
+                    $fontAttributes .= ' data-pdf-font-family="'
+                        .htmlspecialchars($fontFamily, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'"';
+                }
                 $cellStyle = ' style="height:'.$cellHeight.'pt'.($hasCheckbox ? ';text-align:center' : '').'"';
-                $html .= '<'.$tag.' class="'.$class.'"'.$spanAttrs.$cellStyle.'>'.$escapedText.'</'.$tag.'>';
+                $html .= '<'.$tag.' class="'.$class.'"'.$spanAttrs.$fontAttributes.$cellStyle.'>'.$escapedText.'</'.$tag.'>';
 
                 for ($spanColumn = $column; $spanColumn < $column + $colspan; $spanColumn++) {
                     for ($spanRow = $rowIndex + 1; $spanRow < $rowIndex + $rowspan; $spanRow++) {
@@ -1455,9 +1522,17 @@ PY;
 
                 continue;
             }
-            if (($tag === 'p' && in_array($name, ['data-pdf-x', 'data-pdf-y', 'data-pdf-width', 'data-pdf-height', 'data-pdf-font-size'], true)
-                    || $tag === 'img' && $name === 'data-pdf-y')
-                && preg_match('/^\d{1,5}(?:\.\d{1,2})?$/D', $value)) {
+            $isPdfNumericAttribute = $tag === 'p'
+                && in_array($name, ['data-pdf-x', 'data-pdf-y', 'data-pdf-width', 'data-pdf-height', 'data-pdf-font-size'], true)
+                || in_array($tag, ['td', 'th'], true) && $name === 'data-pdf-font-size'
+                || $tag === 'img' && $name === 'data-pdf-y';
+            if ($isPdfNumericAttribute && preg_match('/^\d{1,5}(?:\.\d{1,2})?$/D', $value)) {
+                $element->setAttribute($name, $value);
+
+                continue;
+            }
+            if (in_array($tag, ['p', 'td', 'th'], true) && $name === 'data-pdf-font-family'
+                && preg_match('/^[A-Za-z0-9 _-]{1,60}$/D', $value)) {
                 $element->setAttribute($name, $value);
 
                 continue;
@@ -1632,6 +1707,7 @@ PY;
             $inlineFormat = $convertedPdfText
                 ? array_merge($format, [
                     'fontSize' => $this->wordPdfFontSize($node, (int) ($format['fontSize'] ?? 20)),
+                    'fontFamily' => $this->wordPdfFontFamily($node),
                 ])
                 : $format;
 
@@ -1654,7 +1730,7 @@ PY;
         );
         $isConvertedPdfTable = in_array('converted-pdf-table', $tableClasses, true);
         $cellFormat = $isConvertedPdfTable
-            ? array_merge($parentFormat, ['fontSize' => 12, 'compact' => true])
+            ? array_merge($parentFormat, ['fontSize' => 12, 'compact' => true, 'fontFamily' => 'DejaVu Sans'])
             : $parentFormat;
         $rows = [];
         foreach ($table->childNodes as $section) {
@@ -1817,6 +1893,10 @@ PY;
             $cellClasses = preg_split('/\s+/', trim($cell->getAttribute('class')));
             $cellFormat = $tableFormat;
             $cellFill = '';
+            if ($isConvertedPdfTable) {
+                $cellFormat['fontFamily'] = $this->wordPdfFontFamily($cell);
+                $cellFormat['fontSize'] = $this->wordPdfFontSize($cell, (int) ($tableFormat['fontSize'] ?? 12));
+            }
             if (in_array('converted-pdf-section-cell', $cellClasses, true)) {
                 $cellFormat['bold'] = true;
                 $cellFormat['color'] = 'FFFFFF';
@@ -1858,7 +1938,8 @@ PY;
             $cellProperties = '<w:tcW w:w="'.$cellWidth.'" w:type="dxa"/>'
                 .($colspan > 1 ? '<w:gridSpan w:val="'.$colspan.'"/>' : '')
                 .($rowspan > 1 ? '<w:vMerge w:val="restart"/>' : '')
-                .($cellFill !== '' ? '<w:shd w:fill="'.$cellFill.'"/>' : '');
+                .($cellFill !== '' ? '<w:shd w:fill="'.$cellFill.'"/>' : '')
+                .($isConvertedPdfTable ? '<w:vAlign w:val="center"/>' : '');
 
             $cells .= '<w:tc><w:tcPr>'.$cellProperties.'</w:tcPr>'.$content.'</w:tc>';
 
@@ -2033,7 +2114,10 @@ PY;
             }
             $content .= $this->renderWordInline(
                 $item['node'],
-                ['fontSize' => $this->wordPdfFontSize($item['node'])],
+                [
+                    'fontSize' => $this->wordPdfFontSize($item['node']),
+                    'fontFamily' => $this->wordPdfFontFamily($item['node']),
+                ],
             );
             $currentPosition = max($currentPosition, $item['indent'] + $item['width']);
         }
@@ -2216,6 +2300,15 @@ PY;
             : max(2, min(200, $fallback));
     }
 
+    private function wordPdfFontFamily(DOMElement $element): string
+    {
+        $fontFamily = $element->getAttribute('data-pdf-font-family');
+
+        return preg_match('/^[A-Za-z0-9 _-]{1,60}$/D', $fontFamily)
+            ? $fontFamily
+            : 'DejaVu Sans';
+    }
+
     private function wordRun(string $text, array $format = []): string
     {
         if ($text === '') {
@@ -2223,8 +2316,12 @@ PY;
         }
 
         $properties = '';
-        if (preg_match('/^\s*\x{2610}\s*$/u', $text) === 1) {
-            $properties .= '<w:rFonts w:ascii="Segoe UI Symbol" w:hAnsi="Segoe UI Symbol"/>';
+        $fontFamily = preg_match('/^\s*\x{2610}\s*$/u', $text) === 1
+            ? 'Segoe UI Symbol'
+            : ($format['fontFamily'] ?? '');
+        if (preg_match('/^[A-Za-z0-9 _-]{1,60}$/D', (string) $fontFamily)) {
+            $fontFamily = htmlspecialchars((string) $fontFamily, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+            $properties .= '<w:rFonts w:ascii="'.$fontFamily.'" w:hAnsi="'.$fontFamily.'"/>';
         }
         if (! empty($format['bold'])) {
             $properties .= '<w:b/>';

@@ -441,7 +441,8 @@ class ContractsWorkflowTest extends TestCase
         $html = '<table class="converted-pdf-table" style="width:100%"><tbody>'
             .'<tr class="converted-pdf-header-row" style="height:12pt"><th>STATUS</th><th>DESCRIPTION</th></tr>'
             .'<tr style="height:14pt"><td class="converted-pdf-section-cell">WORK EXPERIENCE</td><td></td></tr>'
-            .'<tr style="height:12pt"><td class="converted-pdf-checkbox-cell">☐</td><td>Example</td></tr>'
+            .'<tr style="height:12pt"><td class="converted-pdf-checkbox-cell">☐</td>'
+            .'<td data-pdf-font-size="7.5" data-pdf-font-family="Arial">Example</td></tr>'
             .'</tbody></table>';
         $docx = app(ContractDocumentService::class)->renderDocx($html);
         $temporaryPath = tempnam(sys_get_temp_dir(), 'contract-docx-table-test-');
@@ -458,12 +459,20 @@ class ContractsWorkflowTest extends TestCase
 
         $this->assertIsString($documentXml);
         $this->assertStringContainsString('<w:sz w:val="12"/>', $documentXml);
+        $this->assertStringContainsString('<w:sz w:val="15"/>', $documentXml);
         $this->assertStringContainsString('<w:sz w:val="18"/>', $documentXml);
+        $this->assertStringContainsString('<w:rFonts w:ascii="Arial" w:hAnsi="Arial"/>', $documentXml);
+        $this->assertStringContainsString('<w:vAlign w:val="center"/>', $documentXml);
         $this->assertStringContainsString('<w:shd w:fill="D3D3D3"/>', $documentXml);
         $this->assertStringContainsString('<w:shd w:fill="163666"/>', $documentXml);
         $this->assertStringContainsString('w:color="111111"', $documentXml);
         $this->assertStringContainsString('<w:trHeight w:val="240" w:hRule="exact"/>', $documentXml);
         $this->assertStringContainsString('<w:spacing w:before="0" w:after="0" w:line="120" w:lineRule="exact"/>', $documentXml);
+        $document = new \DOMDocument();
+        $this->assertTrue($document->loadXML($documentXml));
+        $xpath = new \DOMXPath($document);
+        $xpath->registerNamespace('w', 'http://schemas.openxmlformats.org/wordprocessingml/2006/main');
+        $this->assertSame(0, $xpath->query('//w:rPr[count(w:rFonts) > 1]')->length);
     }
 
     public function test_standalone_pdf_text_uses_source_font_size_and_extra_word_width(): void
@@ -480,15 +489,17 @@ class ContractsWorkflowTest extends TestCase
                 'width' => 29.2,
                 'height' => 11.64,
                 'font_size' => 10,
+                'font_family' => 'DejaVu Sans',
                 'text' => 'FORM',
             ]],
         ]]);
         $html = $service->sanitizeHtml($html);
 
         $this->assertStringContainsString('data-pdf-font-size="10.00"', $html);
+        $this->assertStringContainsString('data-pdf-font-family="DejaVu Sans"', $html);
         $this->assertWordPdfTextLayout($service->renderDocx($html));
 
-        $legacyHtml = preg_replace('/\s+data-pdf-font-size="[^"]*"/', '', $html);
+        $legacyHtml = preg_replace('/\s+data-pdf-font-(?:size|family)="[^"]*"/', '', $html);
         $this->assertIsString($legacyHtml);
         $this->assertWordPdfTextLayout($service->renderDocx($legacyHtml));
     }
@@ -607,6 +618,7 @@ class ContractsWorkflowTest extends TestCase
 
         $this->assertIsString($documentXml);
         $this->assertStringContainsString('<w:sz w:val="20"/>', $documentXml);
+        $this->assertStringContainsString('<w:rFonts w:ascii="DejaVu Sans" w:hAnsi="DejaVu Sans"/>', $documentXml);
         $this->assertStringContainsString('w:ind w:left="9520" w:right="2036"', $documentXml);
     }
 
