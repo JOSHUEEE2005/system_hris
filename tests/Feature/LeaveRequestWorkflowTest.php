@@ -110,6 +110,65 @@ class LeaveRequestWorkflowTest extends TestCase
         $this->assertStringStartsWith('%PDF', $pdf->getContent());
     }
 
+    public function test_downloaded_pdf_includes_the_saved_leave_review(): void
+    {
+        $employee = $this->createUser('Jamie Rivera', 'jamie@example.com', 'employee');
+        $reviewer = $this->createUser('HR Manager', 'hr@example.com', 'hr-manager');
+        $remarks = str_repeat('Approved after confirming coverage. ', 8);
+        $submission = LeaveRequestSubmission::create([
+            'user_id' => $employee->id,
+            'profile_type' => 'Employee',
+            'employee_name' => 'Jamie Rivera',
+            'employment_status' => 'Regular',
+            'worker_classification' => 'Regular',
+            'classification_effective_date' => '2026-01-01',
+            'leave_type' => 'Vacation',
+            'pay_type' => 'Paid',
+            'date_filed' => '2026-01-01',
+            'start_date' => '2026-01-12',
+            'end_date' => '2026-01-13',
+            'number_of_days' => 2,
+            'day_allocations' => ['2026-01-12' => 1, '2026-01-13' => 1],
+            'return_date' => '2026-01-14',
+            'reason' => 'Personal matters.',
+            'signature_name' => 'Jamie Rivera',
+            'signature_confirmed' => true,
+            'status' => 'Approved',
+            'review_remarks' => $remarks,
+            'reviewed_at' => '2026-01-05 10:00:00',
+            'reviewed_pay_type' => 'Unpaid',
+            'reviewed_by' => $reviewer->id,
+            'review_balance_snapshot' => [
+                'used' => 3.0,
+                'new_balance_with_pay' => 8.0,
+                'new_balance_without_pay' => 10.0,
+                'over_limit' => false,
+                'over_by' => 0.0,
+                'periods' => [],
+            ],
+        ]);
+
+        $pdf = $this->actingAs($employee)->get(route('employee.leaves.download', $submission->id));
+        $pdf->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF', $pdf->getContent());
+
+        $html = view('auth.leave-request-pdf', [
+            'leaveRequest' => $submission->load('reviewedBy'),
+            'reviewBalanceImpact' => $submission->review_balance_snapshot,
+            'templateImage' => 'data:image/jpeg;base64,'.base64_encode('template'),
+        ])->render();
+
+        $this->assertStringContainsString('Shared leave allowance', $html);
+        $this->assertStringContainsString('3.00 days', $html);
+        $this->assertStringContainsString('10.00 days', $html);
+        $this->assertStringContainsString('style="top:181pt;left:209pt"', $html);
+        $this->assertStringContainsString('aria-label="Approved"', $html);
+        $this->assertStringContainsString('aria-label="Without pay"', $html);
+        $this->assertStringContainsString('HR Manager', $html);
+        $this->assertStringContainsString('Review remarks (continued)', $html);
+        $this->assertStringContainsString($remarks, $html);
+    }
+
     public function test_leave_submissions_are_visible_to_hr_but_private_to_the_owner(): void
     {
         $employee = $this->createUser('Jamie Rivera', 'jamie@example.com', 'employee');

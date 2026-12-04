@@ -229,7 +229,14 @@ class LeaveRequestController extends Controller
         $user = $request->user();
         $this->authorizeEmployeeSelfService($user);
 
-        $submission = $user->leaveRequestSubmissions()->findOrFail($leaveRequest);
+        $submission = $user->leaveRequestSubmissions()
+            ->with('reviewedBy')
+            ->findOrFail($leaveRequest);
+        $reviewBalanceImpact = $submission->review_balance_snapshot;
+        if (in_array($submission->status, ['Approved', 'Disapproved'], true)
+            && ! is_array($reviewBalanceImpact)) {
+            $reviewBalanceImpact = $this->entitlements->reviewBalanceImpacts($user, $submission);
+        }
         $templateImagePath = public_path('images/leave-request-template.jpg');
         abort_unless(is_readable($templateImagePath), 500, 'The leave request form template is unavailable.');
 
@@ -241,6 +248,7 @@ class LeaveRequestController extends Controller
         $renderer = new Dompdf($options);
         $renderer->loadHtml(view('auth.leave-request-pdf', [
             'leaveRequest' => $submission,
+            'reviewBalanceImpact' => $reviewBalanceImpact,
             'templateImage' => 'data:image/jpeg;base64,'.base64_encode($templateImage),
         ])->render());
         $renderer->setPaper('A4', 'portrait');
@@ -353,6 +361,7 @@ class LeaveRequestController extends Controller
                 'reviewed_at' => $reviewedAt,
                 'reviewed_pay_type' => $reviewedPayType,
                 'reviewed_by' => $request->user()->id,
+                'review_balance_snapshot' => $balanceImpact,
             ]);
             AuditLog::create([
                 'actor_user_id' => $request->user()->id,

@@ -7,7 +7,7 @@
         html, body { width: 595.28pt; height: 841.89pt; margin: 0; padding: 0; }
         .form-page { position: relative; width: 595.28pt; height: 841.89pt; overflow: hidden; color: #111; font-family: DejaVu Sans, sans-serif; }
         .template { position: absolute; top: 0; left: 0; width: 595.28pt; height: 841.89pt; }
-        .value, .mark, .mask, .reason { position: absolute; z-index: 1; }
+        .value, .mark, .mask, .reason, .review-remarks { position: absolute; z-index: 1; }
         .value { overflow: hidden; color: #111; font-size: 8pt; line-height: 1; white-space: nowrap; }
         .employee-number { top: 44pt; left: 458pt; width: 121pt; }
         .date-filed { top: 63.5pt; left: 458pt; width: 121pt; }
@@ -25,12 +25,37 @@
         .signature-mask { top: 388pt; left: 14.5pt; width: 76pt; height: 15pt; background: #fff; }
         .signature-label { top: 390pt; left: 16.3pt; width: 80pt; }
         .signature-name { top: 389pt; left: 139pt; width: 258pt; }
+        .review-balance-mask { top: 490pt; left: 16.5pt; width: 96pt; height: 34pt; background: #fff; }
+        .review-balance-label { top: 493pt; left: 17pt; width: 95pt; color: #b22; font-size: 7pt; font-style: italic; }
+        .review-balance-value { top: 493pt; width: 82pt; text-align: center; }
+        .review-used-balance { left: 119pt; }
+        .review-new-balance { left: 221pt; }
+        .review-remarks { top: 472pt; left: 344pt; width: 235pt; height: 72pt; overflow: hidden; white-space: pre-wrap; font-size: 8pt; line-height: 17.7pt; }
+        .reviewer-name { top: 611pt; left: 120pt; width: 276pt; }
+        .approval-mark { top: 557pt; }
+        .review-remarks-continuation { page-break-before: always; width: 595.28pt; min-height: 841.89pt; padding: 48pt; box-sizing: border-box; color: #111; font-family: DejaVu Sans, sans-serif; }
+        .review-remarks-continuation h1 { margin: 0 0 18pt; font-size: 14pt; }
+        .review-remarks-continuation p { margin: 0; font-size: 10pt; line-height: 1.5; white-space: pre-wrap; word-wrap: break-word; }
     </style>
 </head>
 <body>
     @php
         $employmentChoice = $leaveRequest->employment_status
             ?: ($leaveRequest->profile_type === 'Intern' ? 'Intern' : null);
+        $payChoice = $leaveRequest->status === 'Approved'
+            ? ($leaveRequest->reviewed_pay_type ?: $leaveRequest->pay_type)
+            : $leaveRequest->pay_type;
+        $isFinalDecision = in_array($leaveRequest->status, ['Approved', 'Disapproved'], true);
+        $reviewRemarks = (string) ($leaveRequest->review_remarks ?? '');
+        $remarksNeedContinuation = \Illuminate\Support\Str::length($reviewRemarks) > 180;
+        $remarksOnForm = $remarksNeedContinuation
+            ? \Illuminate\Support\Str::limit($reviewRemarks, 150, '... (continued on next page)')
+            : $reviewRemarks;
+        $balanceKey = $leaveRequest->status === 'Approved' && $payChoice === 'Paid'
+            ? 'new_balance_with_pay'
+            : 'new_balance_without_pay';
+        $newBalance = is_array($reviewBalanceImpact) ? ($reviewBalanceImpact[$balanceKey] ?? null) : null;
+        $reviewerName = optional($leaveRequest->reviewedBy)->name;
     @endphp
     <main class="form-page">
         <img class="template" src="{{ $templateImage }}" alt="">
@@ -64,8 +89,8 @@
                 'Overtime Offset' => 464,
             ];
         @endphp
-        @if (isset($leaveMarks[$leaveRequest->pay_type]))
-            <span class="mark" style="top:181pt;left:{{ $leaveMarks[$leaveRequest->pay_type] }}pt">X</span>
+        @if (isset($leaveMarks[$payChoice]))
+            <span class="mark" style="top:181pt;left:{{ $leaveMarks[$payChoice] }}pt">X</span>
         @endif
         @if (isset($categoryMarks[$leaveRequest->leave_type]))
             <span class="mark" style="top:181pt;left:{{ $categoryMarks[$leaveRequest->leave_type] }}pt">X</span>
@@ -84,6 +109,42 @@
         <span class="mask signature-mask"></span>
         <span class="value signature-label">{{ $leaveRequest->profile_type }}'s Signature</span>
         <span class="value signature-name">{{ $leaveRequest->signature_name }}</span>
+
+        @if ($isFinalDecision && is_array($reviewBalanceImpact))
+            <span class="mask review-balance-mask"></span>
+            <span class="value review-balance-label">Shared leave allowance</span>
+            <span class="value review-balance-value review-used-balance">{{ number_format((float) ($reviewBalanceImpact['used'] ?? 0), 2) }} days</span>
+            @if ($newBalance !== null)
+                <span class="value review-balance-value review-new-balance">{{ number_format((float) $newBalance, 2) }} days</span>
+            @endif
+        @endif
+
+        @if ($reviewRemarks !== '')
+            <div class="review-remarks">{{ $remarksOnForm }}</div>
+        @endif
+
+        @if ($leaveRequest->status === 'Approved')
+            <span class="mark approval-mark" style="left:125pt" aria-label="Approved">X</span>
+            @if ($payChoice === 'Paid')
+                <span class="mark approval-mark" style="left:302pt" aria-label="With pay">X</span>
+            @elseif ($payChoice === 'Unpaid')
+                <span class="mark approval-mark" style="left:387pt" aria-label="Without pay">X</span>
+            @endif
+        @elseif ($leaveRequest->status === 'Disapproved')
+            <span class="mark approval-mark" style="left:208pt" aria-label="Disapproved">X</span>
+        @endif
+
+        @if ($reviewerName)
+            <span class="value reviewer-name">
+                {{ $reviewerName }}@if ($leaveRequest->reviewed_at) · {{ $leaveRequest->reviewed_at->format('M j, Y') }}@endif
+            </span>
+        @endif
     </main>
+    @if ($remarksNeedContinuation)
+        <section class="review-remarks-continuation">
+            <h1>Review remarks (continued)</h1>
+            <p>{{ $reviewRemarks }}</p>
+        </section>
+    @endif
 </body>
 </html>

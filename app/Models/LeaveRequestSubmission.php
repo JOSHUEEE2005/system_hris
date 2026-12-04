@@ -36,6 +36,7 @@ class LeaveRequestSubmission extends Model
         'reviewed_at',
         'reviewed_pay_type',
         'reviewed_by',
+        'review_balance_snapshot',
     ];
 
     protected $casts = [
@@ -47,6 +48,7 @@ class LeaveRequestSubmission extends Model
         'day_allocations' => 'array',
         'signature_confirmed' => 'boolean',
         'reviewed_at' => 'datetime',
+        'review_balance_snapshot' => 'array',
     ];
 
     public function user(): BelongsTo
