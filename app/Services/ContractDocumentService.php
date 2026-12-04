@@ -30,6 +30,7 @@ class ContractDocumentService
     ];
 
     private const DROP_TAGS = ['embed', 'iframe', 'object', 'script', 'style', 'svg'];
+
     private const CONVERTED_PDF_CLASSES = [
         'converted-pdf-page',
         'converted-pdf-header',
@@ -1435,6 +1436,7 @@ PY;
             $value = trim($attribute->value);
             if ($name === 'class' && in_array($value, self::CONVERTED_PDF_CLASSES, true)) {
                 $element->setAttribute('class', $value);
+
                 continue;
             }
             if ($name === 'style' && ($safeStyle = $this->sanitizeConvertedPdfStyle($tag, $value)) !== null) {
@@ -1522,11 +1524,14 @@ PY;
         return $safe === [] ? null : implode(';', $safe);
     }
 
-    private function renderWordBlock(DOMNode $node): string
+    private function renderWordBlock(DOMNode $node, array $format = []): string
     {
         if (! $node instanceof DOMElement) {
             if ($node->nodeType === XML_TEXT_NODE && trim($node->textContent) !== '') {
-                return $this->wordParagraph($this->wordRun($node->textContent));
+                return $this->wordParagraph(
+                    $this->wordRun($node->textContent, $format),
+                    $this->wordParagraphProperties($format),
+                );
             }
 
             return '';
@@ -1534,10 +1539,13 @@ PY;
 
         $tag = strtolower($node->tagName);
         if ($tag === 'table') {
-            return $this->renderWordTable($node);
+            return $this->renderWordTable($node, $format);
         }
         if ($tag === 'img') {
-            return $this->wordParagraph($this->renderWordImage($node));
+            return $this->wordParagraph(
+                $this->renderWordImage($node),
+                $this->wordParagraphProperties($format),
+            );
         }
         if ($tag === 'div' && in_array('converted-pdf-page-break', preg_split('/\s+/', trim($node->getAttribute('class'))), true)) {
             return '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
@@ -1545,7 +1553,7 @@ PY;
         if ($tag === 'div' && in_array('converted-pdf-page', preg_split('/\s+/', trim($node->getAttribute('class'))), true)) {
             $page = '';
             foreach ($node->childNodes as $child) {
-                $page .= $this->renderWordBlock($child);
+                $page .= $this->renderWordBlock($child, $format);
             }
 
             return $page;
@@ -1568,7 +1576,10 @@ PY;
                     continue;
                 }
                 $marker = $tag === 'ul' ? '• ' : ($number++).'. ';
-                $list .= $this->wordParagraph($this->wordRun($marker).$this->renderWordInline($item));
+                $list .= $this->wordParagraph(
+                    $this->wordRun($marker, $format).$this->renderWordInline($item, $format),
+                    $this->wordParagraphProperties($format),
+                );
             }
 
             return $list;
@@ -1579,29 +1590,42 @@ PY;
                 ? '<w:pStyle w:val="Heading'.substr($tag, 1).'"/>'
                 : '';
             $alignment = $this->wordAlignment($node);
+            if ($alignment === '' && isset($format['alignment'])) {
+                $alignment = '<w:jc w:val="'.$format['alignment'].'"/>';
+            }
             $indent = $tag === 'blockquote'
                 ? '<w:ind w:left="720"/>'
-                : $this->wordParagraphIndent($node);
+                : $this->wordParagraphIndent($node, (int) ($format['leftIndent'] ?? 0));
             $convertedPdfText = $tag === 'p'
                 && in_array('converted-pdf-text', preg_split('/\s+/', trim($node->getAttribute('class'))), true);
-            $spacing = $convertedPdfText ? '<w:spacing w:after="0"/>' : '';
+            $spacing = ! empty($format['compact'])
+                ? '<w:spacing w:before="0" w:after="0" w:line="120" w:lineRule="exact"/>'
+                : ($convertedPdfText ? '<w:spacing w:after="0"/>' : '');
             $properties = ($style !== '' || $alignment !== '' || $indent !== '' || $spacing !== '')
                 ? '<w:pPr>'.$style.$alignment.$indent.$spacing.'</w:pPr>'
                 : '';
 
-            return '<w:p>'.$properties.$this->renderWordInline($node).'</w:p>';
+            return '<w:p>'.$properties.$this->renderWordInline($node, $format).'</w:p>';
         }
 
-        return $this->wordParagraph($this->renderWordInline($node));
+        return $this->wordParagraph(
+            $this->renderWordInline($node, $format),
+            $this->wordParagraphProperties($format),
+        );
     }
 
-    private function renderWordTable(DOMElement $table): string
+    private function renderWordTable(DOMElement $table, array $parentFormat = []): string
     {
+        $tableClasses = preg_split('/\s+/', trim($table->getAttribute('class')));
         $isConvertedPdfLayout = in_array(
             'converted-pdf-layout',
-            preg_split('/\s+/', trim($table->getAttribute('class'))),
+            $tableClasses,
             true,
         );
+        $isConvertedPdfTable = in_array('converted-pdf-table', $tableClasses, true);
+        $cellFormat = $isConvertedPdfTable
+            ? array_merge($parentFormat, ['fontSize' => 12, 'compact' => true])
+            : $parentFormat;
         $rows = [];
         foreach ($table->childNodes as $section) {
             if (! $section instanceof DOMElement) {
@@ -1674,7 +1698,27 @@ PY;
         $wordRows = '';
         $occupied = [];
         foreach ($rows as $rowIndex => $row) {
-            $wordRows .= $this->renderWordRow($row, $rowIndex, $columnCount, $occupied, $resolvedColumnWidths);
+            if ($isConvertedPdfLayout) {
+                $headerRow = $this->renderWordPdfHeaderRow(
+                    $row,
+                    $columnCount,
+                    $resolvedColumnWidths,
+                );
+                if ($headerRow !== null) {
+                    $wordRows .= $headerRow;
+
+                    continue;
+                }
+            }
+            $wordRows .= $this->renderWordRow(
+                $row,
+                $rowIndex,
+                $columnCount,
+                $occupied,
+                $resolvedColumnWidths,
+                $cellFormat,
+                $isConvertedPdfTable,
+            );
         }
 
         $tableBorders = $isConvertedPdfLayout
@@ -1682,20 +1726,39 @@ PY;
                 .'<w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders>'
                 .'<w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/>'
                 .'<w:bottom w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar>'
-            : '<w:tblBorders><w:top w:val="single" w:sz="4" w:color="B7C8D5"/>'
-                .'<w:left w:val="single" w:sz="4" w:color="B7C8D5"/>'
-                .'<w:bottom w:val="single" w:sz="4" w:color="B7C8D5"/>'
-                .'<w:right w:val="single" w:sz="4" w:color="B7C8D5"/>'
-                .'<w:insideH w:val="single" w:sz="4" w:color="B7C8D5"/>'
-                .'<w:insideV w:val="single" w:sz="4" w:color="B7C8D5"/></w:tblBorders>';
+            : ($isConvertedPdfTable
+                ? '<w:tblBorders><w:top w:val="single" w:sz="4" w:color="111111"/>'
+                    .'<w:left w:val="single" w:sz="4" w:color="111111"/>'
+                    .'<w:bottom w:val="single" w:sz="4" w:color="111111"/>'
+                    .'<w:right w:val="single" w:sz="4" w:color="111111"/>'
+                    .'<w:insideH w:val="single" w:sz="4" w:color="111111"/>'
+                    .'<w:insideV w:val="single" w:sz="4" w:color="111111"/></w:tblBorders>'
+                    .'<w:tblCellMar><w:top w:w="10" w:type="dxa"/><w:left w:w="10" w:type="dxa"/>'
+                    .'<w:bottom w:w="10" w:type="dxa"/><w:right w:w="10" w:type="dxa"/></w:tblCellMar>'
+                : '<w:tblBorders><w:top w:val="single" w:sz="4" w:color="B7C8D5"/>'
+                    .'<w:left w:val="single" w:sz="4" w:color="B7C8D5"/>'
+                    .'<w:bottom w:val="single" w:sz="4" w:color="B7C8D5"/>'
+                    .'<w:right w:val="single" w:sz="4" w:color="B7C8D5"/>'
+                    .'<w:insideH w:val="single" w:sz="4" w:color="B7C8D5"/>'
+                    .'<w:insideV w:val="single" w:sz="4" w:color="B7C8D5"/></w:tblBorders>');
 
         return '<w:tbl><w:tblPr><w:tblW w:w="'.$tableWidth.'" w:type="dxa"/>'
             .($tableIndent > 0 ? '<w:tblInd w:w="'.$tableIndent.'" w:type="dxa"/>' : '')
             .'<w:tblLayout w:type="fixed"/>'.$tableBorders.'</w:tblPr><w:tblGrid>'.$gridColumns.'</w:tblGrid>'.$wordRows.'</w:tbl>';
     }
 
-    private function renderWordRow(DOMElement $row, int $rowIndex, int $columnCount, array &$occupied, array $columnWidths): string
-    {
+    private function renderWordRow(
+        DOMElement $row,
+        int $rowIndex,
+        int $columnCount,
+        array &$occupied,
+        array $columnWidths,
+        array $tableFormat = [],
+        bool $isConvertedPdfTable = false,
+    ): string {
+        $rowClasses = preg_split('/\s+/', trim($row->getAttribute('class')));
+        $isHeaderRow = in_array('converted-pdf-header-row', $rowClasses, true);
+        $isSeparatorRow = in_array('converted-pdf-separator-row', $rowClasses, true);
         $sourceCells = [];
         foreach ($row->childNodes as $cell) {
             if ($cell instanceof DOMElement && in_array(strtolower($cell->tagName), ['td', 'th'], true)) {
@@ -1710,22 +1773,46 @@ PY;
             if (isset($occupied[$rowIndex][$column])) {
                 $cells .= '<w:tc><w:tcPr><w:tcW w:w="'.$columnWidths[$column].'" w:type="dxa"/><w:vMerge/></w:tcPr><w:p/></w:tc>';
                 $column++;
+
                 continue;
             }
             if (! isset($sourceCells[$sourceIndex])) {
                 $cells .= '<w:tc><w:tcPr><w:tcW w:w="'.$columnWidths[$column].'" w:type="dxa"/></w:tcPr><w:p/></w:tc>';
                 $column++;
+
                 continue;
             }
 
             $cell = $sourceCells[$sourceIndex++];
+            $cellClasses = preg_split('/\s+/', trim($cell->getAttribute('class')));
+            $cellFormat = $tableFormat;
+            $cellFill = '';
+            if (in_array('converted-pdf-section-cell', $cellClasses, true)) {
+                $cellFormat['bold'] = true;
+                $cellFormat['color'] = 'FFFFFF';
+                $cellFill = '163666';
+            } elseif ($isHeaderRow && strtolower($cell->tagName) === 'th') {
+                $cellFormat['bold'] = true;
+                $cellFormat['alignment'] = 'center';
+                $cellFill = 'D3D3D3';
+            } elseif ($isSeparatorRow) {
+                $cellFormat['color'] = '1F3863';
+                $cellFill = '1F3863';
+            }
+            if (in_array('converted-pdf-checkbox-cell', $cellClasses, true)) {
+                $cellFormat['fontSize'] = 18;
+                $cellFormat['alignment'] = 'center';
+            }
             $content = '';
             if (preg_match('/^\s*\x{2610}\s*$/u', $cell->textContent) === 1) {
-                $content = '<w:p><w:pPr><w:jc w:val="center"/></w:pPr>'
-                    .$this->renderWordInline($cell).'</w:p>';
+                $cellFormat['alignment'] = 'center';
+                $content = $this->wordParagraph(
+                    $this->renderWordInline($cell, $cellFormat),
+                    $this->wordParagraphProperties($cellFormat),
+                );
             } else {
                 foreach ($cell->childNodes as $child) {
-                    $content .= $this->renderWordBlock($child);
+                    $content .= $this->renderWordBlock($child, $cellFormat);
                 }
             }
             if ($content === '') {
@@ -1740,7 +1827,8 @@ PY;
             }
             $cellProperties = '<w:tcW w:w="'.$cellWidth.'" w:type="dxa"/>'
                 .($colspan > 1 ? '<w:gridSpan w:val="'.$colspan.'"/>' : '')
-                .($rowspan > 1 ? '<w:vMerge w:val="restart"/>' : '');
+                .($rowspan > 1 ? '<w:vMerge w:val="restart"/>' : '')
+                .($cellFill !== '' ? '<w:shd w:fill="'.$cellFill.'"/>' : '');
 
             $cells .= '<w:tc><w:tcPr>'.$cellProperties.'</w:tcPr>'.$content.'</w:tc>';
 
@@ -1755,10 +1843,69 @@ PY;
         $rowProperties = '';
         if (preg_match('/(?:^|;)\s*height\s*:\s*([0-9]+(?:\.[0-9]+)?)pt/i', $row->getAttribute('style'), $heightMatch)) {
             $rowHeight = max(1, (int) round((float) $heightMatch[1] * 20));
-            $rowProperties = '<w:trPr><w:trHeight w:val="'.$rowHeight.'" w:hRule="atLeast"/></w:trPr>';
+            $rowProperties = '<w:trPr><w:trHeight w:val="'.$rowHeight.'" w:hRule="'
+                .($isConvertedPdfTable ? 'exact' : 'atLeast').'"/></w:trPr>';
         }
 
         return '<w:tr>'.$rowProperties.$cells.'</w:tr>';
+    }
+
+    private function renderWordPdfHeaderRow(
+        DOMElement $row,
+        int $columnCount,
+        array $columnWidths,
+    ): ?string {
+        $sourceCells = [];
+        $imageCellIndex = null;
+        foreach ($row->childNodes as $cell) {
+            if (! $cell instanceof DOMElement || ! in_array(strtolower($cell->tagName), ['td', 'th'], true)) {
+                continue;
+            }
+            if ($imageCellIndex === null && $cell->getElementsByTagName('img')->length > 0) {
+                $imageCellIndex = count($sourceCells);
+            }
+            $sourceCells[] = $cell;
+        }
+        if ($imageCellIndex === null || $imageCellIndex + 1 >= count($sourceCells)) {
+            return null;
+        }
+
+        $cells = '';
+        $column = 0;
+        for (; $column <= $imageCellIndex; $column++) {
+            $cell = $sourceCells[$column];
+            $cellWidth = $columnWidths[$column] ?? 0;
+            $content = '';
+            foreach ($cell->childNodes as $child) {
+                $content .= $this->renderWordBlock($child, ['fontSize' => 20]);
+            }
+            if ($content === '') {
+                $content = '<w:p/>';
+            }
+            $cells .= '<w:tc><w:tcPr><w:tcW w:w="'.$cellWidth.'" w:type="dxa"/></w:tcPr>'.$content.'</w:tc>';
+        }
+
+        $textStartColumn = $imageCellIndex + 1;
+        $textWidth = array_sum(array_slice($columnWidths, $textStartColumn));
+        $textContent = '';
+        $textIndent = 0;
+        for ($cellIndex = $textStartColumn; $cellIndex < count($sourceCells); $cellIndex++) {
+            foreach ($sourceCells[$cellIndex]->childNodes as $child) {
+                $textContent .= $this->renderWordBlock($child, [
+                    'fontSize' => 20,
+                    'leftIndent' => $textIndent,
+                ]);
+            }
+            $textIndent += $columnWidths[$cellIndex] ?? 0;
+        }
+        if ($textContent === '') {
+            $textContent = '<w:p/>';
+        }
+        $span = max(1, $columnCount - $textStartColumn);
+        $cells .= '<w:tc><w:tcPr><w:tcW w:w="'.$textWidth.'" w:type="dxa"/>'
+            .'<w:gridSpan w:val="'.$span.'"/></w:tcPr>'.$textContent.'</w:tc>';
+
+        return '<w:tr>'.$cells.'</w:tr>';
     }
 
     private function renderWordInline(DOMNode $parent, array $format = []): string
@@ -1867,16 +2014,20 @@ PY;
             .'</a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
     }
 
-    private function wordParagraphIndent(DOMElement $element): string
+    private function wordParagraphIndent(DOMElement $element, int $extraIndent = 0): string
     {
         $style = $element->getAttribute('style');
         if (! preg_match('/(?:^|;)\s*margin-left\s*:\s*([0-9]+(?:\.[0-9]+)?)%/i', $style, $match)) {
+            if ($extraIndent > 0) {
+                return '<w:ind w:left="'.$extraIndent.'"/>';
+            }
+
             return '';
         }
 
         $indentBase = $this->wordConvertedPageWidthTwips ?? 9026;
         $maxIndentPercent = $this->wordConvertedPageWidthTwips === null ? 90 : 100;
-        $indent = (int) round($indentBase * min($maxIndentPercent, max(0, (float) $match[1])) / 100);
+        $indent = (int) round($indentBase * min($maxIndentPercent, max(0, (float) $match[1])) / 100) + $extraIndent;
         $rightIndent = null;
         if ($this->wordConvertedPageWidthTwips !== null
             && preg_match('/(?:^|;)\s*width\s*:\s*([0-9]+(?:\.[0-9]+)?)%/i', $style, $widthMatch)) {
@@ -1916,6 +2067,12 @@ PY;
         if (! empty($format['strike'])) {
             $properties .= '<w:strike/>';
         }
+        if (isset($format['fontSize'])) {
+            $properties .= '<w:sz w:val="'.max(2, min(200, (int) $format['fontSize'])).'"/>';
+        }
+        if (isset($format['color']) && preg_match('/^[0-9A-F]{6}$/i', $format['color'])) {
+            $properties .= '<w:color w:val="'.strtoupper($format['color']).'"/>';
+        }
         $runProperties = $properties !== '' ? '<w:rPr>'.$properties.'</w:rPr>' : '';
 
         return '<w:r>'.$runProperties.'<w:t xml:space="preserve">'
@@ -1923,9 +2080,25 @@ PY;
             .'</w:t></w:r>';
     }
 
-    private function wordParagraph(string $contents): string
+    private function wordParagraph(string $contents, string $properties = ''): string
     {
-        return '<w:p>'.$contents.'</w:p>';
+        return '<w:p>'.($properties !== '' ? '<w:pPr>'.$properties.'</w:pPr>' : '').$contents.'</w:p>';
+    }
+
+    private function wordParagraphProperties(array $format): string
+    {
+        $properties = '';
+        if (isset($format['alignment']) && in_array($format['alignment'], ['left', 'center', 'right', 'justify'], true)) {
+            $properties .= '<w:jc w:val="'.$format['alignment'].'"/>';
+        }
+        if (isset($format['leftIndent']) && (int) $format['leftIndent'] > 0) {
+            $properties .= '<w:ind w:left="'.(int) $format['leftIndent'].'"/>';
+        }
+        if (! empty($format['compact'])) {
+            $properties .= '<w:spacing w:before="0" w:after="0" w:line="120" w:lineRule="exact"/>';
+        }
+
+        return $properties;
     }
 
     private function wordAlignment(DOMElement $element): string

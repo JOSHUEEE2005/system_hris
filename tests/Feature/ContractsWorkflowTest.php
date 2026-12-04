@@ -436,6 +436,36 @@ class ContractsWorkflowTest extends TestCase
         $this->assertSame(1, substr_count($contentTypes, 'Extension="png"'));
     }
 
+    public function test_word_export_preserves_converted_pdf_table_typography_and_section_fills(): void
+    {
+        $html = '<table class="converted-pdf-table" style="width:100%"><tbody>'
+            .'<tr class="converted-pdf-header-row" style="height:12pt"><th>STATUS</th><th>DESCRIPTION</th></tr>'
+            .'<tr style="height:14pt"><td class="converted-pdf-section-cell">WORK EXPERIENCE</td><td></td></tr>'
+            .'<tr style="height:12pt"><td class="converted-pdf-checkbox-cell">☐</td><td>Example</td></tr>'
+            .'</tbody></table>';
+        $docx = app(ContractDocumentService::class)->renderDocx($html);
+        $temporaryPath = tempnam(sys_get_temp_dir(), 'contract-docx-table-test-');
+        $this->assertNotFalse($temporaryPath);
+        try {
+            $this->assertNotFalse(file_put_contents($temporaryPath, $docx));
+            $archive = new \ZipArchive();
+            $this->assertTrue($archive->open($temporaryPath) === true);
+            $documentXml = $archive->getFromName('word/document.xml');
+            $archive->close();
+        } finally {
+            @unlink($temporaryPath);
+        }
+
+        $this->assertIsString($documentXml);
+        $this->assertStringContainsString('<w:sz w:val="12"/>', $documentXml);
+        $this->assertStringContainsString('<w:sz w:val="18"/>', $documentXml);
+        $this->assertStringContainsString('<w:shd w:fill="D3D3D3"/>', $documentXml);
+        $this->assertStringContainsString('<w:shd w:fill="163666"/>', $documentXml);
+        $this->assertStringContainsString('w:color="111111"', $documentXml);
+        $this->assertStringContainsString('<w:trHeight w:val="240" w:hRule="exact"/>', $documentXml);
+        $this->assertStringContainsString('<w:spacing w:before="0" w:after="0" w:line="120" w:lineRule="exact"/>', $documentXml);
+    }
+
     public function test_pdf_header_items_sharing_a_vertical_band_do_not_add_flow_spacing(): void
     {
         $service = new ContractDocumentService();
@@ -483,6 +513,11 @@ class ContractsWorkflowTest extends TestCase
         $this->assertStringContainsString('<w:spacing w:after="0"/>', $documentXml);
         $this->assertStringContainsString('WELCOME LETTER', $documentXml);
         $this->assertStringContainsString('Recipient', $documentXml);
+        $this->assertStringContainsString('<w:gridSpan w:val="3"/>', $documentXml);
+        $this->assertStringContainsString('<w:tcW w:w="4404" w:type="dxa"/>', $documentXml);
+        $this->assertStringContainsString('<w:ind w:left="727"/>', $documentXml);
+        $this->assertStringContainsString('<w:ind w:left="1269"/>', $documentXml);
+        $this->assertStringContainsString('<w:sz w:val="20"/>', $documentXml);
     }
 
     public function test_hr_can_send_a_private_file_and_recipient_downloads_are_tracked_as_opened(): void
