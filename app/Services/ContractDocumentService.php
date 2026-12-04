@@ -383,6 +383,7 @@ for page in document:
             "x": bounds.x0,
             "width": bounds.width,
             "height": bounds.height,
+            "font_size": median(span.get("size", 10) for span in visible_spans),
             "text": text,
         })
 
@@ -555,7 +556,10 @@ PY;
                     $text = nl2br(htmlspecialchars((string) $item['text'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), false);
                     $left = max(0, min(100, (float) $item['x'] / $pageWidth * 100));
                     $width = max(1, min(100 - $left, (float) ($item['width'] ?? $pageWidth) / $pageWidth * 100));
-                    $html .= '<p class="converted-pdf-text" style="margin-left:'.$left.'%;width:'.$width.'%">'.$text.'</p>';
+                    $fontSize = max(0, (float) ($item['font_size'] ?? 10));
+                    $html .= '<p class="converted-pdf-text" data-pdf-font-size="'
+                        .number_format($fontSize, 2, '.', '').'" style="margin-left:'.$left.'%;width:'.$width.'%">'
+                        .$text.'</p>';
                 }
 
                 $previousBottom = max(
@@ -711,7 +715,8 @@ PY;
                 .'data-pdf-x="'.number_format(max(0, (float) ($item['x'] ?? 0)), 2, '.', '').'" '
                 .'data-pdf-y="'.number_format($itemY, 2, '.', '').'" '
                 .'data-pdf-width="'.number_format(max(0, (float) ($item['width'] ?? 0)), 2, '.', '').'" '
-                .'data-pdf-height="'.number_format(max(0, (float) ($item['height'] ?? 0)), 2, '.', '').'">'
+                .'data-pdf-height="'.number_format(max(0, (float) ($item['height'] ?? 0)), 2, '.', '').'" '
+                .'data-pdf-font-size="'.number_format(max(0, (float) ($item['font_size'] ?? 10)), 2, '.', '').'">'
                 .$text.'</p>';
             $previousBottom = max($previousBottom, $itemY + max(0, (float) ($item['height'] ?? 0)));
         }
@@ -1450,7 +1455,7 @@ PY;
 
                 continue;
             }
-            if (($tag === 'p' && in_array($name, ['data-pdf-x', 'data-pdf-y', 'data-pdf-width', 'data-pdf-height'], true)
+            if (($tag === 'p' && in_array($name, ['data-pdf-x', 'data-pdf-y', 'data-pdf-width', 'data-pdf-height', 'data-pdf-font-size'], true)
                     || $tag === 'img' && $name === 'data-pdf-y')
                 && preg_match('/^\d{1,5}(?:\.\d{1,2})?$/D', $value)) {
                 $element->setAttribute($name, $value);
@@ -1606,11 +1611,15 @@ PY;
             if ($alignment === '' && isset($format['alignment'])) {
                 $alignment = '<w:jc w:val="'.$format['alignment'].'"/>';
             }
-            $indent = $tag === 'blockquote'
-                ? '<w:ind w:left="720"/>'
-                : $this->wordParagraphIndent($node, (int) ($format['leftIndent'] ?? 0));
             $convertedPdfText = $tag === 'p'
                 && in_array('converted-pdf-text', preg_split('/\s+/', trim($node->getAttribute('class'))), true);
+            $indent = $tag === 'blockquote'
+                ? '<w:ind w:left="720"/>'
+                : $this->wordParagraphIndent(
+                    $node,
+                    (int) ($format['leftIndent'] ?? 0),
+                    $convertedPdfText ? 100 : 0,
+                );
             $beforeSpacing = max(0, (int) ($format['beforeSpacing'] ?? 0));
             $spacing = ! empty($format['compact'])
                 ? '<w:spacing w:before="0" w:after="0" w:line="120" w:lineRule="exact"/>'
@@ -1620,8 +1629,13 @@ PY;
             $properties = ($style !== '' || $alignment !== '' || $indent !== '' || $spacing !== '')
                 ? '<w:pPr>'.$style.$alignment.$indent.$spacing.'</w:pPr>'
                 : '';
+            $inlineFormat = $convertedPdfText
+                ? array_merge($format, [
+                    'fontSize' => $this->wordPdfFontSize($node, (int) ($format['fontSize'] ?? 20)),
+                ])
+                : $format;
 
-            return '<w:p>'.$properties.$this->renderWordInline($node, $format).'</w:p>';
+            return '<w:p>'.$properties.$this->renderWordInline($node, $inlineFormat).'</w:p>';
         }
 
         return $this->wordParagraph(
@@ -2017,7 +2031,10 @@ PY;
                 $content .= '<w:r><w:tab/></w:r>';
                 $currentPosition = $item['indent'];
             }
-            $content .= $this->renderWordInline($item['node'], ['fontSize' => 20]);
+            $content .= $this->renderWordInline(
+                $item['node'],
+                ['fontSize' => $this->wordPdfFontSize($item['node'])],
+            );
             $currentPosition = max($currentPosition, $item['indent'] + $item['width']);
         }
 
@@ -2153,8 +2170,11 @@ PY;
             .'</a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
     }
 
-    private function wordParagraphIndent(DOMElement $element, int $extraIndent = 0): string
-    {
+    private function wordParagraphIndent(
+        DOMElement $element,
+        int $extraIndent = 0,
+        int $rightIndentSlack = 0,
+    ): string {
         $style = $element->getAttribute('style');
         if (! preg_match('/(?:^|;)\s*margin-left\s*:\s*([0-9]+(?:\.[0-9]+)?)%/i', $style, $match)) {
             if ($extraIndent > 0) {
@@ -2173,7 +2193,10 @@ PY;
             $contentWidth = (int) round(
                 $this->wordConvertedPageWidthTwips * min(100, max(0.1, (float) $widthMatch[1])) / 100,
             );
-            $rightIndent = max(0, $this->wordConvertedPageWidthTwips - $indent - $contentWidth);
+            $rightIndent = max(
+                0,
+                $this->wordConvertedPageWidthTwips - $indent - $contentWidth - max(0, $rightIndentSlack),
+            );
         }
 
         if ($indent === 0 && $rightIndent === null) {
@@ -2182,6 +2205,15 @@ PY;
 
         return '<w:ind'.($indent > 0 ? ' w:left="'.$indent.'"' : '')
             .($rightIndent !== null ? ' w:right="'.$rightIndent.'"' : '').'/>';
+    }
+
+    private function wordPdfFontSize(DOMElement $element, int $fallback = 20): int
+    {
+        $fontSize = $element->getAttribute('data-pdf-font-size');
+
+        return is_numeric($fontSize)
+            ? max(2, min(200, (int) round((float) $fontSize * 2)))
+            : max(2, min(200, $fallback));
     }
 
     private function wordRun(string $text, array $format = []): string

@@ -466,6 +466,33 @@ class ContractsWorkflowTest extends TestCase
         $this->assertStringContainsString('<w:spacing w:before="0" w:after="0" w:line="120" w:lineRule="exact"/>', $documentXml);
     }
 
+    public function test_standalone_pdf_text_uses_source_font_size_and_extra_word_width(): void
+    {
+        $service = new ContractDocumentService();
+        $method = new \ReflectionMethod(ContractDocumentService::class, 'structuredPdfToHtml');
+        $method->setAccessible(true);
+        $html = $method->invoke($service, [[
+            'width' => 612,
+            'height' => 792,
+            'items' => [[
+                'y' => 82.36,
+                'x' => 476.02,
+                'width' => 29.2,
+                'height' => 11.64,
+                'font_size' => 10,
+                'text' => 'FORM',
+            ]],
+        ]]);
+        $html = $service->sanitizeHtml($html);
+
+        $this->assertStringContainsString('data-pdf-font-size="10.00"', $html);
+        $this->assertWordPdfTextLayout($service->renderDocx($html));
+
+        $legacyHtml = preg_replace('/\s+data-pdf-font-size="[^"]*"/', '', $html);
+        $this->assertIsString($legacyHtml);
+        $this->assertWordPdfTextLayout($service->renderDocx($legacyHtml));
+    }
+
     public function test_pdf_header_items_sharing_a_vertical_band_do_not_add_flow_spacing(): void
     {
         $service = new ContractDocumentService();
@@ -562,6 +589,25 @@ class ContractsWorkflowTest extends TestCase
             static fn (\DOMNode $paragraph): string => trim($paragraph->textContent),
             iterator_to_array($xpath->query('//w:p')),
         );
+    }
+
+    private function assertWordPdfTextLayout(string $docx): void
+    {
+        $temporaryPath = tempnam(sys_get_temp_dir(), 'contract-docx-pdf-text-test-');
+        $this->assertNotFalse($temporaryPath);
+        try {
+            $this->assertNotFalse(file_put_contents($temporaryPath, $docx));
+            $archive = new \ZipArchive();
+            $this->assertTrue($archive->open($temporaryPath) === true);
+            $documentXml = $archive->getFromName('word/document.xml');
+            $archive->close();
+        } finally {
+            @unlink($temporaryPath);
+        }
+
+        $this->assertIsString($documentXml);
+        $this->assertStringContainsString('<w:sz w:val="20"/>', $documentXml);
+        $this->assertStringContainsString('w:ind w:left="9520" w:right="2036"', $documentXml);
     }
 
     public function test_hr_can_send_a_private_file_and_recipient_downloads_are_tracked_as_opened(): void
