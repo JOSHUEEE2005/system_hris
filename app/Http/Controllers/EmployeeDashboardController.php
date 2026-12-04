@@ -96,11 +96,52 @@ class EmployeeDashboardController extends Controller
             ->where('status_class', 'review')
             ->take(3)
             ->values();
+        $profileReady = (bool) ($user->worker_classification || $user->employee || $user->intern);
+        $onboardingMilestones = [
+            [
+                'title' => 'Profile',
+                'description' => $profileReady ? 'Your work profile is on file.' : 'HR is finishing your work profile.',
+                'state' => $profileReady ? 'complete' : 'current',
+            ],
+            [
+                'title' => 'Documents',
+                'description' => match (true) {
+                    $totalContracts === 0 => 'Documents shared by HR will appear here.',
+                    $needsAction > 0 => 'Review or complete your assigned contracts.',
+                    default => 'Your assigned contract tasks are complete.',
+                },
+                'state' => match (true) {
+                    $totalContracts === 0 => 'upcoming',
+                    $needsAction > 0 => 'current',
+                    default => 'complete',
+                },
+            ],
+            [
+                'title' => 'HR review',
+                'description' => match (true) {
+                    $awaitingHrReview > 0 => 'Your submitted documents are with HR.',
+                    $needsAction > 0 => 'Starts after you submit a document for review.',
+                    $totalContracts > 0 => 'No contract reviews are outstanding.',
+                    default => 'Starts when you submit a document for review.',
+                },
+                'state' => match (true) {
+                    $awaitingHrReview > 0 => 'current',
+                    $needsAction > 0 => 'upcoming',
+                    $totalContracts > 0 => 'complete',
+                    default => 'upcoming',
+                },
+            ],
+        ];
+        $profileType = $user->worker_classification
+            ? ($user->worker_classification === 'Intern' ? 'Intern' : 'Employee')
+            : ($user->intern || $user->employee?->employment_type === 'Internship' ? 'Intern' : 'Employee');
+        $profileTitle = $profileType === 'Intern'
+            ? ($user->intern?->designation ?? 'Intern')
+            : ($user->employee?->position ?? 'Employee');
 
         return view('auth.stay-tuned', [
-            'profileType' => $user->worker_classification
-                ? ($user->worker_classification === 'Intern' ? 'Intern' : 'Employee')
-                : ($user->intern || $user->employee?->employment_type === 'Internship' ? 'Intern' : 'Employee'),
+            'profileType' => $profileType,
+            'profileTitle' => $profileTitle,
             'departmentName' => $user->department?->department_name
                 ?? $user->employee?->department?->department_name
                 ?? $user->intern?->department?->department_name,
@@ -112,6 +153,7 @@ class EmployeeDashboardController extends Controller
             'recentContracts' => $recentContracts,
             'actionContracts' => $actionContracts,
             'reviewContracts' => $reviewContracts,
+            'onboardingMilestones' => $onboardingMilestones,
         ]);
     }
 }

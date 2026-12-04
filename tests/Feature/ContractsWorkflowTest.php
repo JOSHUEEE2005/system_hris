@@ -976,6 +976,10 @@ class ContractsWorkflowTest extends TestCase
                 ->assertOk()
                 ->assertSee('Contract progress')
                 ->assertSee('Recent contracts')
+                ->assertSee('Onboarding milestones')
+                ->assertSee('Your HR essentials')
+                ->assertSee('Leave requests')
+                ->assertSee('My calendar')
                 ->assertSee('HOME')
                 ->assertSee('Contracts')
                 ->assertDontSee(route('admin.users'))
@@ -1011,6 +1015,7 @@ class ContractsWorkflowTest extends TestCase
         Intern::create([
             'intern_no' => 'INT-DASH-001',
             'intern_name' => 'Taylor Intern',
+            'designation' => 'IT Intern',
             'email' => $intern->email,
             'internship_status' => 'Active',
             'user_id' => $intern->id,
@@ -1044,9 +1049,21 @@ class ContractsWorkflowTest extends TestCase
 
         $this->actingAs($intern)->get(route('stay-tuned'))
             ->assertOk()
-            ->assertSee('INTERN WORKSPACE')
+            ->assertSee('Hi, Taylor Intern')
+            ->assertSee('IT Intern · GPCCI')
             ->assertSee('33%')
             ->assertSee('aria-valuenow="33"', false)
+            ->assertSee('Onboarding milestones')
+            ->assertSee('Profile')
+            ->assertSee('Your work profile is on file.')
+            ->assertSee('Your submitted documents are with HR.')
+            ->assertSee('Your HR essentials')
+            ->assertSee('Action required')
+            ->assertSee('Waiting for HR')
+            ->assertSee('Complete')
+            ->assertSee('data-employee-contract-filter="action"', false)
+            ->assertSee('data-employee-contract-status="revision"', false)
+            ->assertSee('data-employee-contract-filter-empty', false)
             ->assertSee('1 item needs your attention')
             ->assertSee('Waiting for HR')
             ->assertSee('Revision requested')

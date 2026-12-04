@@ -112,7 +112,35 @@ const contractResponseModeInputs = [...document.querySelectorAll('input[name="re
 const noContractRecipientsMatch = document.getElementById('contract-recipient-search-empty');
 const employeeContractButtons = [...document.querySelectorAll('[data-employee-home-contract-open]')];
 const employeeContractDialogs = [...document.querySelectorAll('.employee-contract-dialog')];
+const employeeContractFilters = [...document.querySelectorAll('[data-employee-contract-filter]')];
+const employeeHomeContractRows = [...document.querySelectorAll('.employee-contract-row[data-employee-contract-status]')];
+const employeeContractFilterEmpty = document.querySelector('[data-employee-contract-filter-empty]');
 let employeeContractDialogTrigger = null;
+
+employeeContractFilters.forEach((button) => {
+    button.addEventListener('click', () => {
+        const filter = button.dataset.employeeContractFilter;
+        let visibleCount = 0;
+
+        employeeContractFilters.forEach((filterButton) => {
+            filterButton.setAttribute('aria-pressed', String(filterButton === button));
+        });
+
+        employeeHomeContractRows.forEach((row) => {
+            const status = row.dataset.employeeContractStatus;
+            const matches = filter === 'all'
+                || (filter === 'action' && ['action', 'revision'].includes(status))
+                || status === filter;
+
+            row.hidden = !matches;
+            if (matches) visibleCount++;
+        });
+
+        if (employeeContractFilterEmpty instanceof HTMLElement) {
+            employeeContractFilterEmpty.hidden = visibleCount > 0;
+        }
+    });
+});
 
 const openEmployeeContractDialog = (dialog, trigger) => {
     if (!(dialog instanceof HTMLDialogElement) || dialog.open) return;

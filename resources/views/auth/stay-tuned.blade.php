@@ -3,28 +3,30 @@
         $openEmployeeContractId = session('open_employee_contract') ?? old('employee_dashboard_contract_id');
     @endphp
 
-    <section class="sa-head">
-        <h1>HOME</h1>
-        <strong>Hi, {{ auth()->user()->name }}</strong>
-    </section>
+    <div class="employee-dashboard">
+        <section class="sa-head employee-dashboard-hero">
+            <div class="employee-dashboard-greeting">
+                <h1>Hi, {{ auth()->user()->name }}</h1>
+                <span>{{ $profileTitle }} · {{ $departmentName ?? 'GPCCI' }}</span>
+            </div>
+            <a class="employee-dashboard-hero-action" href="{{ route('admin.contracts') }}">
+                @if ($needsAction > 0)
+                    Review {{ $needsAction }} {{ $needsAction === 1 ? 'pending item' : 'pending items' }}
+                @elseif ($awaitingHrReview > 0)
+                    Track HR review
+                @else
+                    View my contracts
+                @endif
+            </a>
+        </section>
 
-    @if ($openEmployeeContractId)
-        <span data-auto-open-employee-contract="{{ $openEmployeeContractId }}" hidden></span>
-    @endif
+        @if ($openEmployeeContractId)
+            <span data-auto-open-employee-contract="{{ $openEmployeeContractId }}" hidden></span>
+        @endif
 
-    <header class="employee-dashboard-heading">
-        <div>
-            <p class="employee-dashboard-eyebrow">{{ strtoupper($profileType) }} WORKSPACE</p>
-            <h2>Your HR overview</h2>
-            <p>Track contract progress and see what needs your attention.</p>
-        </div>
-        <div class="employee-profile-summary">
-            <span class="employee-profile-initial" aria-hidden="true">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</span>
-            <span><strong>{{ $profileType }}</strong><small>{{ $departmentName ?? 'GPCCI' }}</small></span>
-        </div>
-    </header>
+        <p class="employee-dashboard-intro">Your work documents, next steps, and HR essentials in one place.</p>
 
-    <section class="sa-card employee-dashboard-overview" aria-label="Contract overview">
+        <section class="sa-card employee-dashboard-overview" aria-label="Contract overview">
         <div class="employee-progress-card" aria-labelledby="contract-progress-title">
             <div class="employee-progress-header">
                 <div>
@@ -38,7 +40,9 @@
                         @endif
                     </p>
                 </div>
-                <strong class="employee-progress-percent">{{ $progressPercent }}<span>%</span></strong>
+                <strong class="employee-progress-percent" style="--progress: {{ $progressPercent }}%">
+                    <span class="employee-progress-value">{{ $progressPercent }}<small>%</small></span>
+                </strong>
             </div>
             <div
                 class="employee-progress-track"
@@ -72,10 +76,10 @@
             @endif
             <a class="employee-next-step-link" href="{{ route('admin.contracts') }}">Go to contracts</a>
         </aside>
-    </section>
+        </section>
 
-    <div class="employee-dashboard-lower">
-        <section class="sa-card employee-contracts-card" aria-labelledby="employee-contracts-title">
+        <div class="employee-dashboard-lower">
+            <section class="sa-card employee-contracts-card" aria-labelledby="employee-contracts-title">
             <header class="employee-contracts-header">
                 <div>
                     <p class="employee-dashboard-eyebrow">DOCUMENTS</p>
@@ -87,12 +91,19 @@
             </header>
 
             @if ($recentContracts->isNotEmpty())
-                <div class="employee-contract-list">
+                <nav class="employee-contract-filters" aria-label="Filter recent contracts">
+                    <button type="button" data-employee-contract-filter="all" aria-pressed="true">All</button>
+                    <button type="button" data-employee-contract-filter="action" aria-pressed="false">Action required</button>
+                    <button type="button" data-employee-contract-filter="review" aria-pressed="false">Waiting for HR</button>
+                    <button type="button" data-employee-contract-filter="complete" aria-pressed="false">Complete</button>
+                </nav>
+                <div class="employee-contract-list" data-employee-contract-list>
                     @foreach ($recentContracts as $contract)
                         <button
                             class="employee-contract-row"
                             type="button"
                             data-employee-home-contract-open
+                            data-employee-contract-status="{{ $contract['status_class'] }}"
                             aria-haspopup="dialog"
                             aria-controls="employee-contract-dialog-{{ $contract['id'] }}"
                             aria-expanded="false"
@@ -112,12 +123,14 @@
                         </button>
                     @endforeach
                 </div>
+                <p class="employee-contract-filter-empty" data-employee-contract-filter-empty hidden>No contracts match this filter.</p>
             @else
                 <p class="employee-contract-empty">No contracts to display yet. Documents shared by HR will appear here.</p>
             @endif
-        </section>
+            </section>
 
-        <aside class="sa-card employee-action-center" aria-labelledby="employee-action-center-title">
+            <div class="employee-dashboard-sidebar">
+                <aside class="sa-card employee-action-center" aria-labelledby="employee-action-center-title">
             <header class="employee-action-center-header">
                 <div>
                     <p class="employee-dashboard-eyebrow">PRIORITY QUEUE</p>
@@ -186,10 +199,43 @@
             @endif
 
             <a class="employee-action-center-link" href="{{ route('admin.contracts') }}">View all contracts <span aria-hidden="true">&rarr;</span></a>
-        </aside>
-    </div>
+                </aside>
 
-    @foreach ($recentContracts as $contract)
+                <section class="sa-card employee-milestones" aria-labelledby="employee-milestones-title">
+                    <h2 id="employee-milestones-title">Onboarding milestones</h2>
+                    <ol class="employee-milestone-list">
+                        @foreach ($onboardingMilestones as $milestone)
+                            <li class="employee-milestone {{ $milestone['state'] }}">
+                                <span class="employee-milestone-marker" aria-hidden="true">
+                                    @if ($milestone['state'] === 'complete')✓@elseif ($milestone['state'] === 'current')•@endif
+                                </span>
+                                <span class="employee-milestone-copy">
+                                    <strong>{{ $milestone['title'] }}</strong>
+                                    <small>{{ $milestone['description'] }}</small>
+                                </span>
+                                <span class="employee-milestone-status">
+                                    {{ $milestone['state'] === 'complete' ? 'Complete' : ($milestone['state'] === 'current' ? 'In progress' : 'Upcoming') }}
+                                </span>
+                            </li>
+                        @endforeach
+                    </ol>
+                </section>
+
+                <section class="sa-card employee-hr-operations" aria-labelledby="employee-hr-operations-title">
+                    <p class="employee-dashboard-eyebrow">HR OPERATIONS</p>
+                    <h2 id="employee-hr-operations-title">Your HR essentials</h2>
+                    <p>Manage time away and keep important dates in view.</p>
+                    <div class="employee-hr-links">
+                        @if (auth()->user()->hasPermission('leave_requests.self_manage'))
+                            <a href="{{ route('employee.leaves') }}"><span aria-hidden="true">◷</span>Leave requests <span aria-hidden="true">→</span></a>
+                        @endif
+                        <a href="{{ route('employee.calendar') }}"><span aria-hidden="true">▦</span>My calendar <span aria-hidden="true">→</span></a>
+                    </div>
+                </section>
+            </div>
+        </div>
+
+        @foreach ($recentContracts as $contract)
         <dialog
             class="employee-contract-dialog"
             id="employee-contract-dialog-{{ $contract['id'] }}"
@@ -286,23 +332,26 @@
                 </aside>
             </div>
         </dialog>
-    @endforeach
+        @endforeach
 
-    <style>
-        .sa-head{min-height:54px;margin-bottom:12px;padding-top:12px;padding-bottom:12px}
-        .employee-dashboard-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 12px}
+        <style>
+        .employee-dashboard .sa-head.employee-dashboard-hero{position:relative;min-height:76px;margin-bottom:10px;padding:14px 18px;overflow:hidden;border:0;border-bottom:0;border-radius:8px;background:linear-gradient(112deg,#0d1d35 0%,#102746 74%,#0d2946 100%);box-shadow:none}
+        .employee-dashboard-hero:after{position:absolute;top:-62px;right:110px;width:210px;height:210px;border:1px solid #d6b45a40;border-radius:38px;content:"";transform:rotate(45deg);pointer-events:none}
+        .employee-dashboard-greeting{position:relative;z-index:1;display:grid;gap:6px}
+        .employee-dashboard-greeting h1{color:#d5b86b;font-size:clamp(17px,2vw,22px);font-weight:800;letter-spacing:-.02em}
+        .employee-dashboard-greeting>span{width:max-content;border:1px solid #ffffff20;border-radius:999px;background:#ffffff16;padding:4px 9px;color:#e8eef5;font-size:10px;font-weight:700}
+        .employee-dashboard-hero-action{position:relative;z-index:1;display:inline-flex;min-height:34px;align-items:center;justify-content:center;border:1px solid #c9ab5d;border-radius:6px;padding:7px 12px;color:#e2c36e;font-size:10px;font-weight:800;text-decoration:none}
+        .employee-dashboard-hero-action:hover{background:#d4b35a18}
+        .employee-dashboard-intro{margin:0 0 10px;color:#63788a;font-size:11px}
         .employee-dashboard-eyebrow{margin:0 0 4px;color:#71889a;font-size:10px;font-weight:800;letter-spacing:.13em}
-        .employee-dashboard-heading h2{margin:0;color:#142c4e;font-family:Manrope,sans-serif;font-size:20px;letter-spacing:-.03em}
-        .employee-dashboard-heading>div:first-child>p:last-child{margin:3px 0 0;color:#71889a;font-size:11px}
-        .employee-profile-summary{display:flex;align-items:center;gap:8px;min-width:170px;border:1px solid #dfe6eb;border-radius:9px;background:#fff;padding:6px 9px}
-        .employee-profile-initial{display:grid;width:29px;height:29px;flex:none;place-items:center;border-radius:50%;background:#e8f0f6;color:#07558a;font-size:12px;font-weight:800}
-        .employee-profile-summary>span:last-child{display:grid;gap:2px}.employee-profile-summary strong{color:#173c56;font-size:10px}.employee-profile-summary small{color:#71889a;font-size:9px}
         .employee-dashboard-overview{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(250px,.85fr);align-items:stretch;gap:16px;margin-bottom:12px;padding:14px}
         .employee-progress-card{min-width:0;align-self:center}
         .employee-progress-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
         .employee-progress-header .employee-dashboard-eyebrow{margin-bottom:3px}.employee-progress-header h2,.employee-contracts-header h2{margin:0;color:#142c4e;font-family:Manrope,sans-serif;font-size:16px;letter-spacing:-.02em}
         .employee-progress-header p:not(.employee-dashboard-eyebrow){margin:3px 0 0;color:#71889a;font-size:10px}
-        .employee-progress-percent{color:#07558a;font-family:Manrope,sans-serif;font-size:27px;line-height:1}.employee-progress-percent span{font-size:13px}
+        .employee-progress-percent{display:grid;width:58px;height:58px;flex:none;place-items:center;border-radius:50%;background:conic-gradient(#17835d var(--progress),#e5ecef var(--progress));font-family:Manrope,sans-serif;font-size:14px;line-height:1}
+        .employee-progress-value{display:flex;width:48px;height:48px;align-items:center;justify-content:center;gap:1px;border-radius:50%;background:#fff;color:#17835d}
+        .employee-progress-value small{font-size:9px}
         .employee-progress-track{height:8px;margin:10px 0 8px;overflow:hidden;border-radius:999px;background:#e8edf1}.employee-progress-track span{display:block;height:100%;border-radius:inherit;background:#17835d;transition:width .25s ease}
         .employee-progress-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding-top:7px;border-top:1px solid #edf1f4}
         .employee-progress-stats>div{display:grid;grid-template-columns:8px minmax(0,1fr) auto;align-items:center;gap:5px;color:#526b7c;font-size:10px}
@@ -314,7 +363,8 @@
         .employee-next-step>p:not(.employee-dashboard-eyebrow){margin:5px 0 0;color:#71889a;font-size:10px;line-height:1.45}
         .employee-next-step-link{display:inline-flex;align-items:center;margin-top:8px;color:#07558a;font-size:10px;font-weight:800}
         .employee-next-step-link:hover{text-decoration:underline}
-        .employee-dashboard-lower{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(250px,.82fr);align-items:stretch;gap:12px}
+        .employee-dashboard-lower{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(250px,.82fr);align-items:start;gap:12px}
+        .employee-dashboard-sidebar{display:grid;min-width:0;gap:12px}
         .employee-contracts-card{padding:13px 15px}
         .employee-action-center{display:flex;min-width:0;flex-direction:column;padding:14px}
         .employee-action-center-header{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -336,12 +386,40 @@
         .employee-action-clear p{margin:3px 0 0;color:#5d7d6a;font-size:9px;line-height:1.45}
         .employee-action-center-link{display:inline-flex;align-items:center;gap:5px;margin-top:auto;padding-top:12px;color:#07558a;font-size:10px;font-weight:800}
         .employee-action-center-link:hover{text-decoration:underline}
+        .employee-milestones{padding:13px 15px}
+        .employee-milestones h2,.employee-hr-operations h2{margin:0;color:#142c4e;font-family:Manrope,sans-serif;font-size:14px;letter-spacing:-.02em}
+        .employee-milestone-list{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:13px 0 0;padding:0;list-style:none}
+        .employee-milestone-list:before{position:absolute;top:8px;right:13%;left:13%;height:2px;background:#e1e7eb;content:""}
+        .employee-milestone{position:relative;display:flex;min-width:0;flex-direction:column;align-items:center;gap:5px;padding:0 4px;text-align:center}
+        .employee-milestone-marker{position:relative;z-index:1;display:grid;width:17px;height:17px;place-items:center;border:2px solid #cbd4da;border-radius:50%;background:#fff;color:#fff;font-size:10px;font-weight:900;line-height:1}
+        .employee-milestone.complete .employee-milestone-marker{border-color:#17835d;background:#17835d}
+        .employee-milestone.current .employee-milestone-marker{border-color:#142c4e;background:#142c4e}
+        .employee-milestone-copy{display:grid;min-width:0;gap:3px}
+        .employee-milestone-copy strong{color:#173c56;font-size:9px;line-height:1.2}
+        .employee-milestone-copy small{color:#71889a;font-size:8px;line-height:1.3}
+        .employee-milestone-status{border-radius:999px;background:#f0f3f5;padding:3px 5px;color:#667987;font-size:7px;font-weight:800;white-space:nowrap}
+        .employee-milestone.complete .employee-milestone-status{background:#edf8f1;color:#17633b}
+        .employee-milestone.current .employee-milestone-status{background:#fff5df;color:#805d10}
+        .employee-hr-operations{padding:13px 15px}
+        .employee-hr-operations .employee-dashboard-eyebrow{margin-bottom:4px;color:#71889a}
+        .employee-hr-operations>p:not(.employee-dashboard-eyebrow){margin:4px 0 10px;color:#71889a;font-size:10px;line-height:1.4}
+        .employee-hr-links{display:grid;gap:6px}
+        .employee-hr-links a{display:flex;align-items:center;gap:8px;border:1px solid #e5ebef;border-radius:7px;background:#fafcfd;padding:8px 9px;color:#173c56;font-size:10px;font-weight:700;text-decoration:none}
+        .employee-hr-links a:hover{border-color:#b9cbd8;background:#f1f7fa}
+        .employee-hr-links a span:first-child{color:#07558a;font-size:13px}
+        .employee-hr-links a span:last-child{margin-left:auto;color:#07558a}
         .employee-contracts-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:9px}
         .employee-contracts-header .employee-dashboard-eyebrow{margin-bottom:2px}.employee-contracts-header>span{color:#71889a;font-size:10px}
         .employee-contract-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
         .employee-contract-row{display:block;width:100%;min-width:0;border:1px solid #e5ebef;border-radius:8px;background:#fff;padding:9px 10px;color:inherit;cursor:pointer;font:inherit;text-align:left;transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease}
+        .employee-contract-row[hidden]{display:none}
         .employee-contract-row:hover{transform:translateY(-1px);border-color:#b9cbd8;box-shadow:0 3px 10px #142c4e12}
         .employee-contract-row:focus-visible{outline:3px solid #0d5b88;outline-offset:2px}
+        .employee-contract-filters{display:flex;flex-wrap:wrap;gap:5px;margin:-1px 0 8px;padding-bottom:7px;border-bottom:1px solid #e5ebef}
+        .employee-contract-filters button{border:1px solid #dfe6eb;border-radius:999px;background:#f7f9fa;padding:4px 9px;color:#526b7c;cursor:pointer;font:inherit;font-size:9px}
+        .employee-contract-filters button[aria-pressed=true]{border-color:#142c4e;background:#142c4e;color:#fff}
+        .employee-contract-filters button:focus-visible{outline:2px solid #0d5b88;outline-offset:2px}
+        .employee-contract-filter-empty{margin:0;padding:14px 0;color:#71889a;font-size:10px}
         .employee-contract-copy{min-width:0}
         .employee-contract-title-row{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
         .employee-contract-copy h3{margin:1px 0 0;color:#173c56;font-size:11px;font-weight:700;line-height:1.35}
@@ -377,9 +455,10 @@
         .employee-contract-dialog .contract-response-panel{margin-top:10px;padding:9px}
         .employee-contract-dialog .contract-response-form input[type=file]{font-size:9px}
         .employee-contract-dialog .contract-response-form small{line-height:1.4}
-        @media(max-width:850px){.employee-dashboard-overview,.employee-dashboard-lower{grid-template-columns:1fr}.employee-next-step{border-top:1px solid #e5ebef;border-left:0;padding:12px 0 0}}
+        @media(max-width:850px){.employee-dashboard-overview,.employee-dashboard-lower{grid-template-columns:1fr}.employee-next-step{border-top:1px solid #e5ebef;border-left:0;padding:12px 0 0}.employee-dashboard-sidebar{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.employee-hr-operations{grid-column:1/-1}}
         @media(max-width:760px){.employee-contract-dialog{width:calc(100vw - 18px);height:calc(100vh - 18px);max-height:calc(100vh - 18px);border-radius:11px}.employee-contract-modal-layout{grid-template-columns:1fr;overflow-y:auto}.employee-contract-preview-pane{height:42vh;min-height:260px;border-right:0;border-bottom:1px solid #e0e8ed}.employee-contract-modal-details{overflow:visible}}
-        @media(max-width:640px){.sa-head{min-height:0;padding-top:11px;padding-bottom:11px}.employee-dashboard-heading{align-items:flex-start;flex-direction:column;gap:10px}.employee-profile-summary{width:100%}.employee-dashboard-overview,.employee-contracts-card{padding:12px}.employee-progress-stats{grid-template-columns:1fr;gap:8px}.employee-contract-list{grid-template-columns:1fr}.employee-contract-dialog .contract-modal-header{gap:10px;padding:12px}.employee-contract-dialog .contract-modal-header h2{font-size:16px}.employee-contract-modal-details{padding:12px}}
+        @media(max-width:640px){.employee-dashboard .sa-head.employee-dashboard-hero{min-height:0;padding:12px;gap:8px}.employee-dashboard-hero:after{right:-70px}.employee-dashboard-hero-action{max-width:48%;font-size:9px;text-align:center}.employee-dashboard-intro{line-height:1.45}.employee-dashboard-overview,.employee-contracts-card{padding:12px}.employee-progress-stats{grid-template-columns:1fr;gap:8px}.employee-contract-list{grid-template-columns:1fr}.employee-dashboard-sidebar{grid-template-columns:1fr}.employee-hr-operations{grid-column:auto}.employee-milestone-status{font-size:7px;padding:3px 5px}.employee-contract-dialog .contract-modal-header{gap:10px;padding:12px}.employee-contract-dialog .contract-modal-header h2{font-size:16px}.employee-contract-modal-details{padding:12px}}
         @media(prefers-reduced-motion:reduce){.employee-progress-track span{transition:none}.employee-action-item{transition:none}}
-    </style>
+        </style>
+    </div>
 </x-admin-layout>
