@@ -7,6 +7,7 @@ use App\Http\Controllers\ContractController;
 use App\Http\Controllers\CompanyHolidayController;
 use App\Http\Controllers\EmployeeCalendarController;
 use App\Http\Controllers\EmployeeDashboardController;
+use App\Http\Controllers\EmployeeProfileController;
 use App\Http\Controllers\LeaveRequestController;
 use App\Http\Controllers\RegistrationController;
 use Illuminate\Support\Facades\Route;
@@ -25,6 +26,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         return view('applicant.portal');
     })->name('applicant.portal');
     Route::get('/stay-tuned', EmployeeDashboardController::class)->name('stay-tuned');
+    Route::get('/my-profile', [EmployeeProfileController::class, 'show'])->name('employee.profile');
     Route::get('/my-calendar', [EmployeeCalendarController::class, 'index'])->name('employee.calendar');
     Route::get('/my-leaves', [LeaveRequestController::class, 'index'])->name('employee.leaves');
     Route::post('/my-leaves', [LeaveRequestController::class, 'store'])->name('employee.leaves.store');
