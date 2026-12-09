@@ -49,6 +49,81 @@
                             <table class="sa-table"><tbody>
                                 @foreach($groupUsers as $record)
                                     @php
+                                        $profileIsIntern = $record->intern !== null
+                                            || $record->worker_classification === 'Intern'
+                                            || ($record->worker_classification === null && $record->employee?->employment_type === 'Internship');
+                                        $employeeProfileName = $record->employee?->full_name ?: trim(implode(' ', array_filter([
+                                            $record->employee?->first_name,
+                                            $record->employee?->middle_name,
+                                            $record->employee?->last_name,
+                                        ])));
+                                        $profileName = $profileIsIntern
+                                            ? ($record->intern?->intern_name ?: $employeeProfileName ?: $record->name)
+                                            : ($employeeProfileName ?: $record->name);
+                                        $profileNumber = $record->intern?->intern_no ?? $record->employee?->employee_no;
+                                        $profileDepartment = $userDepartment($record) ?? 'Not on file';
+                                        $profilePosition = $record->intern?->designation
+                                            ?: $record->intern?->position
+                                            ?: $record->employee?->position;
+                                        $profileStatus = $record->intern?->internship_status
+                                            ?: $record->employee?->employment_status
+                                            ?: $record->employee?->status
+                                            ?: $record->status;
+                                        $profileStartDate = $profileIsIntern
+                                            ? ($record->intern?->internship_start_date?->format('M j, Y') ?? $record->employee?->hire_date?->format('M j, Y'))
+                                            : $record->employee?->hire_date?->format('M j, Y');
+                                        $profileEndDate = $profileIsIntern
+                                            ? ($record->intern?->internship_end_date?->format('M j, Y') ?? $record->employee?->last_date?->format('M j, Y'))
+                                            : $record->employee?->last_date?->format('M j, Y');
+                                        $profileFields = [
+                                            ['label' => 'Work email', 'value' => $record->intern?->email ?: $record->employee?->email ?: $record->email],
+                                            ['label' => 'Personal email', 'value' => $record->intern?->personal_email ?: $record->employee?->personal_email],
+                                            ['label' => 'Phone', 'value' => $record->intern?->contact_number ?: $record->employee?->contact_number],
+                                            ['label' => 'Address', 'value' => $record->intern?->address ?: $record->employee?->address],
+                                        ];
+                                        $workFields = [
+                                            ['label' => $profileIsIntern ? 'Intern number' : 'Employee number', 'value' => $profileNumber],
+                                            ['label' => 'Worker classification', 'value' => $record->worker_classification ?: ($profileIsIntern ? 'Intern' : 'Not assigned')],
+                                            ['label' => 'Position', 'value' => $profilePosition],
+                                            ['label' => 'Department', 'value' => $profileDepartment],
+                                            ['label' => $profileIsIntern ? 'Internship status' : 'Employment status', 'value' => $profileStatus],
+                                            ['label' => 'Supervisor', 'value' => $record->intern?->immediate_supervisor ?: $record->employee?->immediate_supervisor],
+                                            ['label' => $profileIsIntern ? 'Internship start' : 'Start date', 'value' => $profileStartDate],
+                                            ['label' => $profileIsIntern ? 'Internship end' : 'Last date', 'value' => $profileEndDate],
+                                            ['label' => 'Classification effective', 'value' => $record->classification_effective_date?->format('M j, Y')],
+                                        ];
+                                        if (! $profileIsIntern) {
+                                            $workFields[] = ['label' => 'Employment type', 'value' => $record->employee?->employment_type];
+                                            $workFields[] = ['label' => 'Regularized date', 'value' => $record->employee?->regularized_date?->format('M j, Y')];
+                                        }
+                                        $directoryProfile = [
+                                            'type' => $profileIsIntern ? 'Intern' : 'Employee',
+                                            'name' => $profileName ?: $record->name,
+                                            'position' => $profilePosition,
+                                            'department' => $profileDepartment,
+                                            'classification' => $record->worker_classification ?: ($profileIsIntern ? 'Intern' : 'Not assigned'),
+                                            'status' => $profileStatus,
+                                            'highlights' => [
+                                                ['label' => $profileIsIntern ? 'Intern number' : 'Employee number', 'value' => $profileNumber],
+                                                ['label' => 'Department', 'value' => $profileDepartment],
+                                                ['label' => 'Current status', 'value' => $profileStatus],
+                                                ['label' => $profileIsIntern ? 'Internship start' : 'Start date', 'value' => $profileStartDate],
+                                            ],
+                                            'sections' => [
+                                                ['title' => 'Contact information', 'fields' => $profileFields],
+                                                ['title' => $profileIsIntern ? 'Internship details' : 'Employment details', 'fields' => $workFields],
+                                            ],
+                                        ];
+                                        if ($record->intern) {
+                                            $directoryProfile['sections'][] = [
+                                                'title' => 'Education',
+                                                'fields' => [
+                                                    ['label' => 'University', 'value' => $record->intern->university],
+                                                    ['label' => 'Course', 'value' => $record->intern->course],
+                                                    ['label' => 'Expected degree', 'value' => $record->intern->degree_expected],
+                                                ],
+                                            ];
+                                        }
                                         $editProfileData = [
                                             'profile_type' => $record->intern ? 'intern' : 'employee',
                                             'email' => $record->email,
@@ -118,7 +193,11 @@
                                         }
                                     @endphp
                                     <tr data-directory-row data-search="{{ strtolower($record->name.' '.$record->email.' '.($record->employee?->employee_no ?? $record->intern?->intern_no ?? '').' '.($userDepartment($record) ?? '')) }}" data-department="{{ $userDepartment($record) ?? 'Pending Applicants' }}" data-role="{{ $record->roles->pluck('name')->implode(',') }}" data-status="{{ $record->status }}">
-                                        <td><strong>{{ $record->name }}</strong><br><span class="sa-muted">{{ $record->email }}</span></td>
+                                        <td>
+                                            <button class="sa-user-profile-trigger" type="button" aria-haspopup="dialog" aria-controls="directory-profile-dialog" data-user-profile="{{ json_encode($directoryProfile, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP) }}">
+                                                <strong>{{ $record->name }}</strong><span class="sa-muted">{{ $record->email }}</span>
+                                            </button>
+                                        </td>
                                         <td>{{ $userDepartment($record) ?? 'Pending Applicants' }}</td>
                                         <td>{{ $record->intern?->intern_no ?? $record->employee?->employee_no ?? '—' }}</td>
                                         <td><span class="sa-badge {{ strtolower($record->status) }}">{{ $record->status }}</span></td>
@@ -156,6 +235,62 @@
             <article class="sa-card"><h2 class="sa-section-title">Status Report</h2><div class="mx-auto my-3 h-24 w-24 rounded-full" style="background: conic-gradient(#1760df 0 65%, #22a8f3 65% 82%, #9d54d8 82% 100%);"></div><ul class="sa-list"><li class="flex justify-between">Active Users <strong>{{ $users->where('status','Active')->count() }}</strong></li><li class="flex justify-between">Pending <strong>{{ $users->where('status','Pending')->count() }}</strong></li><li class="flex justify-between">Disabled <strong>{{ $users->where('status','Disabled')->count() }}</strong></li></ul></article>
         </aside>
     </div>
+    <dialog id="directory-profile-dialog" class="directory-profile-dialog" aria-labelledby="directory-profile-name">
+        <div class="directory-profile-panel">
+            <button class="directory-profile-close" type="button" aria-label="Close profile" data-close-directory-profile>×</button>
+            <header class="directory-profile-header">
+                <div class="directory-profile-avatar" aria-hidden="true" data-directory-profile-avatar></div>
+                <div class="directory-profile-identity">
+                    <p data-directory-profile-type></p>
+                    <h2 id="directory-profile-name" data-directory-profile-name></h2>
+                    <span data-directory-profile-subtitle></span>
+                </div>
+            </header>
+            <div class="directory-profile-badges">
+                <span data-directory-profile-classification></span>
+                <span data-directory-profile-status></span>
+            </div>
+            <dl class="directory-profile-highlights" aria-label="Profile highlights" data-directory-profile-highlights></dl>
+            <div class="directory-profile-sections" data-directory-profile-sections></div>
+            <p class="directory-profile-note">Profile details are read-only. Use the Edit action in the directory to make authorized updates.</p>
+        </div>
+    </dialog>
+    <style>
+        .sa-user-profile-trigger{display:grid;gap:2px;max-width:100%;border:0;background:transparent;padding:0;color:inherit;text-align:left;cursor:pointer}
+        .sa-user-profile-trigger strong{color:#173b59;font-size:11px}
+        .sa-user-profile-trigger:hover strong{text-decoration:underline;text-underline-offset:2px}
+        .sa-user-profile-trigger:focus-visible{border-radius:4px;outline:2px solid #1681b4;outline-offset:3px}
+        .directory-profile-dialog{width:min(820px,calc(100vw - 28px));max-width:none;max-height:min(86vh,780px);margin:auto;overflow-y:auto;border:1px solid #d6e1e9;border-radius:16px;background:#f6f9fb;padding:0;color:#173b59;box-shadow:0 28px 80px #081f32a6}
+        .directory-profile-dialog::backdrop{background:#081f32a8;backdrop-filter:blur(3px)}
+        .directory-profile-panel{position:relative;padding:26px}
+        .directory-profile-close{position:absolute;top:16px;right:16px;z-index:1;display:grid;width:36px;height:36px;place-items:center;border:1px solid #d4e0e8;border-radius:9px;background:#fff;color:#486277;font-size:24px;line-height:1;cursor:pointer}
+        .directory-profile-close:hover{border-color:#0d5b88;color:#0d5b88}
+        .directory-profile-header{display:flex;align-items:center;gap:16px;padding:20px 54px 20px 20px;border:1px solid #dce7ed;border-radius:13px;background:linear-gradient(115deg,#fff,#edf6fa)}
+        .directory-profile-avatar{display:grid;width:60px;height:60px;flex:none;place-items:center;border:3px solid #fff;border-radius:16px;background:linear-gradient(145deg,#142c4e,#176b8d);box-shadow:0 4px 12px #142c4e22;color:#fff;font-size:18px;font-weight:800;letter-spacing:.04em}
+        .directory-profile-identity{min-width:0}
+        .directory-profile-identity>p{margin:0 0 5px;color:#0b658d;font-size:9px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+        .directory-profile-identity h2{margin:0 0 4px;color:#142c4e;font-size:22px;letter-spacing:-.025em;overflow-wrap:anywhere}
+        .directory-profile-identity>span{color:#6b8190;font-size:12px}
+        .directory-profile-badges{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+        .directory-profile-badges span{display:inline-flex;align-items:center;gap:7px;min-height:28px;padding:5px 10px;border:1px solid #dce7ed;border-radius:999px;background:#fff;color:#315d78;font-size:10px;font-weight:800}
+        .directory-profile-badges [data-directory-profile-status]::before{width:7px;height:7px;border-radius:50%;background:#94a3b8;content:''}
+        .directory-profile-badges [data-directory-profile-status].is-active::before{background:#21a675}
+        .directory-profile-highlights{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}
+        .directory-profile-highlight{min-width:0;padding:12px;border:1px solid #e1e9ee;border-left:3px solid #e4bb45;border-radius:9px;background:#fff}
+        .directory-profile-highlight dt{margin-bottom:5px;color:#7890a3;font-size:8px;font-weight:800;letter-spacing:.07em;text-transform:uppercase}
+        .directory-profile-highlight dd{margin:0;overflow-wrap:anywhere;color:#193c57;font-size:12px;font-weight:700}
+        .directory-profile-sections{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+        .directory-profile-section{min-width:0;padding:16px;border:1px solid #e1e9ee;border-radius:11px;background:#fff}
+        .directory-profile-section h3{margin:0 0 10px;color:#07558a;font-size:13px;font-weight:800}
+        .directory-profile-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;margin:0}
+        .directory-profile-field{min-width:0;padding:9px 0;border-top:1px solid #edf1f3}
+        .directory-profile-field dt{margin-bottom:4px;color:#7890a3;font-size:8px;font-weight:800;letter-spacing:.05em;text-transform:uppercase}
+        .directory-profile-field dd{margin:0;overflow-wrap:anywhere;color:#193c57;font-size:11px;font-weight:600;line-height:1.45}
+        .directory-profile-field dd.is-empty{color:#9aa8b2;font-weight:500}
+        .directory-profile-note{margin:14px 0 0;color:#75899a;font-size:10px;line-height:1.5}
+        @media(max-width:700px){.directory-profile-sections{grid-template-columns:1fr}}
+        @media(max-width:500px){.directory-profile-panel{padding:14px}.directory-profile-header{gap:11px;padding:15px 44px 15px 14px}.directory-profile-avatar{width:48px;height:48px;border-radius:13px;font-size:15px}.directory-profile-identity h2{font-size:17px}.directory-profile-highlights{grid-template-columns:repeat(2,minmax(0,1fr))}.directory-profile-fields{grid-template-columns:1fr}.directory-profile-section{padding:13px}}
+    </style>
     @if ($canManageEmployees)
         <section class="sa-card worker-classification-card">
             <header>
@@ -305,6 +440,90 @@
             const empty = document.getElementById('directory-empty');
             const groups = [...document.querySelectorAll('[data-directory-group]')];
             const userDeleteForms = [...document.querySelectorAll('[data-user-delete]')];
+            const directoryProfileDialog = document.getElementById('directory-profile-dialog');
+            const directoryProfileTriggers = [...document.querySelectorAll('[data-user-profile]')];
+            const directoryProfileSections = directoryProfileDialog?.querySelector('[data-directory-profile-sections]');
+            const directoryProfileHighlights = directoryProfileDialog?.querySelector('[data-directory-profile-highlights]');
+            let directoryProfileTrigger = null;
+
+            const createProfileField = (field) => {
+                const wrapper = document.createElement('div');
+                wrapper.className = 'directory-profile-field';
+
+                const label = document.createElement('dt');
+                label.textContent = field.label || 'Detail';
+
+                const value = document.createElement('dd');
+                const displayValue = field.value === null || field.value === undefined || field.value === ''
+                    ? 'Not on file'
+                    : String(field.value);
+                value.textContent = displayValue;
+                value.classList.toggle('is-empty', displayValue === 'Not on file');
+
+                wrapper.append(label, value);
+
+                return wrapper;
+            };
+
+            directoryProfileTriggers.forEach((trigger) => {
+                trigger.addEventListener('click', () => {
+                    if (!directoryProfileDialog || !directoryProfileSections || !directoryProfileHighlights) return;
+
+                    const profile = JSON.parse(trigger.dataset.userProfile || '{}');
+                    const name = profile.name || 'User profile';
+                    const nameParts = name.trim().split(/\s+/).filter(Boolean);
+                    const avatar = directoryProfileDialog.querySelector('[data-directory-profile-avatar]');
+                    const statusBadge = directoryProfileDialog.querySelector('[data-directory-profile-status]');
+                    const subtitle = [profile.position, profile.department]
+                        .filter((value) => value && value !== 'Not on file')
+                        .join(' · ');
+
+                    directoryProfileDialog.querySelector('[data-directory-profile-name]').textContent = name;
+                    directoryProfileDialog.querySelector('[data-directory-profile-type]').textContent = `${profile.type || 'User'} profile`;
+                    directoryProfileDialog.querySelector('[data-directory-profile-subtitle]').textContent = subtitle || 'Position and department not on file';
+                    directoryProfileDialog.querySelector('[data-directory-profile-classification]').textContent = profile.classification || 'Not assigned';
+                    statusBadge.textContent = profile.status || 'Status not on file';
+                    statusBadge.classList.toggle('is-active', String(profile.status).toLowerCase() === 'active');
+                    avatar.textContent = nameParts.slice(0, 2).map((part) => part.charAt(0)).join('').toUpperCase() || 'U';
+
+                    directoryProfileHighlights.replaceChildren();
+                    (profile.highlights || []).forEach((field) => {
+                        const highlight = createProfileField(field);
+                        highlight.className = 'directory-profile-highlight';
+                        directoryProfileHighlights.append(highlight);
+                    });
+
+                    directoryProfileSections.replaceChildren();
+                    (profile.sections || []).forEach((sectionData) => {
+                        const section = document.createElement('section');
+                        section.className = 'directory-profile-section';
+
+                        const heading = document.createElement('h3');
+                        heading.textContent = sectionData.title || 'Profile details';
+                        section.append(heading);
+
+                        const fields = document.createElement('dl');
+                        fields.className = 'directory-profile-fields';
+                        (sectionData.fields || []).forEach((field) => fields.append(createProfileField(field)));
+                        section.append(fields);
+                        directoryProfileSections.append(section);
+                    });
+
+                    directoryProfileTrigger = trigger;
+                    directoryProfileDialog.showModal();
+                });
+            });
+
+            directoryProfileDialog?.querySelector('[data-close-directory-profile]')?.addEventListener('click', () => {
+                directoryProfileDialog.close();
+            });
+            directoryProfileDialog?.addEventListener('click', (event) => {
+                if (event.target === directoryProfileDialog) directoryProfileDialog.close();
+            });
+            directoryProfileDialog?.addEventListener('close', () => {
+                directoryProfileTrigger?.focus();
+                directoryProfileTrigger = null;
+            });
 
             userDeleteForms.forEach((form) => {
                 form.addEventListener('submit', (event) => {
