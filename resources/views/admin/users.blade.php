@@ -27,42 +27,6 @@
         $directoryTotal = $users->count();
     @endphp
 
-    @if ($canManageEmployees)
-        <section class="sa-card worker-classification-card">
-            <header>
-                <div><h2 class="sa-section-title">Worker classifications</h2><p class="sa-muted">Set each worker’s leave policy and the date that policy started. Account status and existing history remain unchanged.</p></div>
-            </header>
-            <div class="worker-classification-table-wrap">
-                <table class="sa-table worker-classification-table">
-                    <thead><tr><th>Worker</th><th>Profile</th><th>Classification</th><th>Effective date</th><th></th></tr></thead>
-                    <tbody>
-                        @foreach ($users->filter(fn ($record) => $record->employee || $record->intern) as $record)
-                            <tr>
-                                <td><strong>{{ $record->name }}</strong><br><span class="sa-muted">{{ $record->email }}</span></td>
-                                <td>{{ $record->intern ? 'Intern profile' : 'Employee profile' }}</td>
-                                <td colspan="3">
-                                    <form class="worker-classification-form" method="POST" action="{{ route('admin.users.classification.update', $record) }}">
-                                        @csrf
-                                        @method('PUT')
-                                        <select name="worker_classification" aria-label="Classification for {{ $record->name }}">
-                                            <option value="">Unassigned</option>
-                                            @foreach (['Intern', 'Probationary', 'Regular', 'Consultant'] as $classification)
-                                                <option value="{{ $classification }}" @selected($record->worker_classification === $classification)>{{ $classification }}</option>
-                                            @endforeach
-                                        </select>
-                                        <input type="date" name="classification_effective_date" aria-label="Classification effective date for {{ $record->name }}" value="{{ $record->classification_effective_date?->format('Y-m-d') ?? $record->intern?->internship_start_date?->format('Y-m-d') ?? $record->employee?->hire_date?->format('Y-m-d') }}">
-                                        <button type="submit">Save</button>
-                                    </form>
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-            <p class="worker-classification-note">Intern: 2 paid leave days each calendar month · Probationary: 8 days for the six-month term · Regular/Consultant: up to 15 days per calendar year.</p>
-        </section>
-    @endif
-
     <div class="sa-user-layout">
         <article class="sa-card">
             <div class="mb-4 flex items-end justify-between gap-3">
@@ -192,6 +156,41 @@
             <article class="sa-card"><h2 class="sa-section-title">Status Report</h2><div class="mx-auto my-3 h-24 w-24 rounded-full" style="background: conic-gradient(#1760df 0 65%, #22a8f3 65% 82%, #9d54d8 82% 100%);"></div><ul class="sa-list"><li class="flex justify-between">Active Users <strong>{{ $users->where('status','Active')->count() }}</strong></li><li class="flex justify-between">Pending <strong>{{ $users->where('status','Pending')->count() }}</strong></li><li class="flex justify-between">Disabled <strong>{{ $users->where('status','Disabled')->count() }}</strong></li></ul></article>
         </aside>
     </div>
+    @if ($canManageEmployees)
+        <section class="sa-card worker-classification-card">
+            <header>
+                <div><h2 class="sa-section-title">Worker classifications</h2><p class="sa-muted">Set each worker’s leave policy and the date that policy started. Account status and existing history remain unchanged.</p></div>
+            </header>
+            <div class="worker-classification-table-wrap">
+                <table class="sa-table worker-classification-table">
+                    <thead><tr><th>Worker</th><th>Profile</th><th>Classification</th><th>Effective date</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach ($users->filter(fn ($record) => $record->employee || $record->intern) as $record)
+                            <tr>
+                                <td><strong>{{ $record->name }}</strong><br><span class="sa-muted">{{ $record->email }}</span></td>
+                                <td>{{ $record->intern ? 'Intern profile' : 'Employee profile' }}</td>
+                                <td colspan="3">
+                                    <form class="worker-classification-form" method="POST" action="{{ route('admin.users.classification.update', $record) }}">
+                                        @csrf
+                                        @method('PUT')
+                                        <select name="worker_classification" aria-label="Classification for {{ $record->name }}">
+                                            <option value="">Unassigned</option>
+                                            @foreach (['Intern', 'Probationary', 'Regular', 'Consultant'] as $classification)
+                                                <option value="{{ $classification }}" @selected($record->worker_classification === $classification)>{{ $classification }}</option>
+                                            @endforeach
+                                        </select>
+                                        <input type="date" name="classification_effective_date" aria-label="Classification effective date for {{ $record->name }}" value="{{ $record->classification_effective_date?->format('Y-m-d') ?? $record->intern?->internship_start_date?->format('Y-m-d') ?? $record->employee?->hire_date?->format('Y-m-d') }}">
+                                        <button type="submit">Save</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            <p class="worker-classification-note">Intern: 2 paid leave days each calendar month · Probationary: 8 days for the six-month term · Regular/Consultant: up to 15 days per calendar year.</p>
+        </section>
+    @endif
     @if ($canManageEmployees && $canManageUsers)
         <div id="user-modal" class="sa-modal" @if (!$errors->any()) hidden @endif>
             <div class="sa-modal-backdrop" data-close-user-modal></div>
@@ -293,7 +292,7 @@
         </div>
     @endif
     <style>
-        .worker-classification-card{margin-bottom:16px;padding:18px}.worker-classification-card>header{margin-bottom:12px}.worker-classification-card .sa-section-title{margin-bottom:4px}.worker-classification-table-wrap{overflow-x:auto}.worker-classification-table{min-width:740px}.worker-classification-form{display:grid;grid-template-columns:minmax(140px,1fr) minmax(145px,.8fr) auto;gap:8px}.worker-classification-form select,.worker-classification-form input{min-height:34px;border:1px solid #ccd8e1;border-radius:7px;background:#fff;padding:6px 9px;color:#294c65;font:inherit;font-size:11px}.worker-classification-form button{border:0;border-radius:7px;background:#0d5b88;padding:0 12px;color:#fff;font-size:10px;font-weight:800;cursor:pointer}.worker-classification-note{margin:11px 0 0;color:#71889a;font-size:10px}
+        .worker-classification-card{margin:16px 0;padding:18px}.worker-classification-card>header{margin-bottom:12px}.worker-classification-card .sa-section-title{margin-bottom:4px}.worker-classification-table-wrap{overflow-x:auto}.worker-classification-table{min-width:740px}.worker-classification-form{display:grid;grid-template-columns:minmax(140px,1fr) minmax(145px,.8fr) auto;gap:8px}.worker-classification-form select,.worker-classification-form input{min-height:34px;border:1px solid #ccd8e1;border-radius:7px;background:#fff;padding:6px 9px;color:#294c65;font:inherit;font-size:11px}.worker-classification-form button{border:0;border-radius:7px;background:#0d5b88;padding:0 12px;color:#fff;font-size:10px;font-weight:800;cursor:pointer}.worker-classification-note{margin:11px 0 0;color:#71889a;font-size:10px}
         .sa-modal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px}.sa-modal[hidden]{display:none}.sa-modal-backdrop{position:absolute;inset:0;background:rgba(8,31,50,.64);backdrop-filter:blur(3px)}.sa-modal-panel{position:relative;width:min(1080px,100%);max-height:calc(100vh - 40px);overflow:auto;border:1px solid #dce6ee;border-radius:16px;background:#fff;box-shadow:0 28px 80px rgba(8,31,50,.3)}.sa-modal-header{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;gap:18px;padding:22px 28px;background:linear-gradient(120deg,#0d5b88,#1676a8);color:#fff}.sa-modal-eyebrow{display:block;margin-bottom:5px;color:#c5e8fa;font-size:10px;font-weight:800;letter-spacing:.14em}.sa-modal-header h2{margin:0;color:#fff;font-size:22px;font-weight:800;letter-spacing:-.02em}.sa-modal-header p{margin:5px 0 0;color:#e0f2fc;font-size:13px}.sa-modal-close{display:grid;width:36px;height:36px;flex:none;place-items:center;border:1px solid #ffffff55;border-radius:9px;background:#ffffff12;color:#fff;font-size:25px;line-height:1;cursor:pointer}.sa-modal-close:hover{background:#ffffff28}.sa-modal-form{padding:22px 28px 26px}.sa-profile-type{display:flex;gap:10px;margin:0 0 22px;padding:0;border:0}.sa-profile-type legend{padding:0 0 8px;color:#294c65;font-size:12px;font-weight:700}.sa-profile-type label{display:flex;min-width:120px;align-items:center;gap:8px;border:1px solid #ccd8e1;border-radius:8px;padding:10px 12px;color:#294c65;font-size:12px;font-weight:700;cursor:pointer}.sa-profile-type label:has(input:checked){border-color:#1681b4;background:#e8f4fa;color:#0d5b88}.sa-modal-section{margin-top:24px;padding-top:22px;border-top:1px solid #e8eef3}.sa-modal-section-heading{display:flex;align-items:center;gap:11px;margin-bottom:16px}.sa-modal-section-heading>span{display:grid;width:30px;height:30px;flex:none;place-items:center;border-radius:9px;background:#e8f4fa;color:#0d5b88;font-size:11px;font-weight:800}.sa-modal-section-heading h3{margin:0;color:#173c56;font-size:14px;font-weight:800}.sa-modal-section-heading p{margin:2px 0 0;color:#71869a;font-size:11px}.sa-modal-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px}.sa-field{display:flex;min-width:0;flex-direction:column;gap:6px}.sa-field-wide{grid-column:1/-1}.sa-field label{color:#294c65;font-size:12px;font-weight:700}.sa-field label span{color:#d25555}.sa-field small{color:#8294a3;font-size:10px;font-weight:400}.sa-field input,.sa-field select,.sa-derived-field output{width:100%;min-height:40px;border:1px solid #ccd8e1;border-radius:8px;background:#fff;padding:9px 11px;color:#173c56;font-size:13px;outline:none;transition:border-color .15s,box-shadow .15s}.sa-derived-field output{background:#f4f8fa;color:#49687d}.sa-field input:focus,.sa-field select:focus{border-color:#1681b4;box-shadow:0 0 0 3px #1681b41c}.sa-account-section{border-top:1px solid #e8eef3}.sa-modal-error{margin-bottom:20px;border:1px solid #fecaca;border-radius:9px;background:#fef2f2;padding:12px 14px;color:#991b1b;font-size:12px}.sa-modal-error ul{margin:5px 0 0;padding-left:18px}.sa-modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:24px;padding-top:18px;border-top:1px solid #e8eef3}.sa-modal-secondary,.sa-primary{min-height:40px;border-radius:8px;padding:9px 17px;font-size:12px;font-weight:800;cursor:pointer}.sa-modal-secondary{border:1px solid #cbd7e0;background:#fff;color:#35566e}.sa-modal-secondary:hover{background:#f5f8fa}.sa-primary{border:1px solid #0d5b88;background:#0d5b88;color:#fff;box-shadow:0 2px 5px #0d5b8830}.sa-primary:hover{background:#094a70}.sa-primary:disabled{opacity:.65;cursor:wait}@media(max-width:600px){.sa-modal{padding:10px}.sa-modal-panel{max-height:calc(100vh - 20px);border-radius:12px}.sa-modal-header{padding:18px}.sa-modal-form{padding:18px}.sa-modal-grid{grid-template-columns:1fr}.sa-field-wide{grid-column:auto}.sa-modal-actions{position:sticky;bottom:-18px;margin:20px -18px -18px;padding:14px 18px;background:#fff}}
         .sa-user-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.sa-user-actions form{margin:0}.sa-user-edit,.sa-user-delete{border:1px solid #c6d9e6;border-radius:7px;background:#fff;padding:6px 11px;color:#0d5b88;font-size:11px;font-weight:800;cursor:pointer}.sa-user-edit:hover{border-color:#0d5b88;background:#eaf5fb}.sa-user-delete{border-color:#f0c4c4;color:#b42318}.sa-user-delete:hover{border-color:#b42318;background:#fff1f0}.sa-edit-only[hidden]{display:none}.sa-profile-type input:disabled+span{cursor:default}
     </style>
