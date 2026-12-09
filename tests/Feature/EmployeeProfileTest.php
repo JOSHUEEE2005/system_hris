@@ -115,6 +115,22 @@ class EmployeeProfileTest extends TestCase
             ->assertDontSee('2002-04-15');
     }
 
+    public function test_admin_also_has_a_link_to_their_own_profile(): void
+    {
+        $user = User::create([
+            'name' => 'HR Administrator',
+            'email' => 'hr@example.com',
+            'password_hash' => Hash::make('StrongPass123!'),
+            'status' => 'Active',
+        ]);
+        $user->roles()->attach(Role::where('slug', 'super-admin')->firstOrFail());
+
+        $this->actingAs($user)->get(route('employee.profile'))
+            ->assertOk()
+            ->assertSee('href="'.route('employee.profile').'"', false)
+            ->assertSee('HR Administrator');
+    }
+
     private function createEmployeeUser(string $name, string $email, array $attributes = []): User
     {
         $user = User::create($attributes + [
