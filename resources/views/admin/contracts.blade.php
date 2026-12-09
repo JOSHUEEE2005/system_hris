@@ -451,13 +451,28 @@
             <section class="contract-modal-panel contract-recipient-contracts-panel" role="dialog" aria-modal="true" aria-labelledby="personal-contracts-title" aria-describedby="personal-contracts-description">
                 <header class="contract-modal-header">
                     <div>
-                        <span class="contract-modal-eyebrow">EMPLOYEE CONTRACTS</span>
-                        <h2 id="personal-contracts-title">Contracts sent to recipient</h2>
-                        <p id="personal-contracts-description">Review the contracts sent to this employee or intern and their approval status.</p>
+                        <span class="contract-modal-eyebrow">PERSONNEL FILE</span>
+                        <h2 id="personal-contracts-title">Employee document archive</h2>
+                        <p id="personal-contracts-description">Contracts and documents shared with this employee or intern.</p>
                     </div>
                     <button class="contract-modal-close" type="button" data-close-personal-contracts aria-label="Close">×</button>
                 </header>
-                <div class="contract-recipient-contract-list" id="personal-contracts-list"></div>
+                <div class="contract-recipient-archive-tools">
+                    <div class="contract-recipient-archive-summary" id="personal-contracts-summary" aria-label="Personnel file summary"></div>
+                    <div class="contract-recipient-archive-controls">
+                        <label class="contract-recipient-archive-search">
+                            <span aria-hidden="true">⌕</span>
+                            <input id="personal-contracts-search" type="search" placeholder="Search this file" aria-label="Search personnel file">
+                        </label>
+                        <nav class="contract-recipient-archive-filters" aria-label="Filter personnel file documents">
+                            <button type="button" data-personal-contract-filter="all" aria-pressed="true">All</button>
+                            <button type="button" data-personal-contract-filter="action" aria-pressed="false">Employee action</button>
+                            <button type="button" data-personal-contract-filter="review" aria-pressed="false">HR review</button>
+                            <button type="button" data-personal-contract-filter="complete" aria-pressed="false">Complete</button>
+                        </nav>
+                    </div>
+                </div>
+                <div class="contract-recipient-contract-list" id="personal-contracts-list" aria-live="polite"></div>
             </section>
         </div>
 

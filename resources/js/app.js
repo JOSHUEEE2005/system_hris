@@ -65,6 +65,8 @@ const personalContractsModal = document.getElementById('personal-contracts-modal
 const personalContractsTitle = document.getElementById('personal-contracts-title');
 const personalContractsDescription = document.getElementById('personal-contracts-description');
 const personalContractsList = document.getElementById('personal-contracts-list');
+const personalContractsSummary = document.getElementById('personal-contracts-summary');
+const personalContractsSearch = document.getElementById('personal-contracts-search');
 const contractDetailsModal = document.getElementById('contract-details-modal');
 const contractDetailsTitle = document.getElementById('contract-details-title');
 const contractDetailsDescription = document.getElementById('contract-details-description');
@@ -543,18 +545,27 @@ const openPersonalContracts = (trigger) => {
     ));
 
     if (personalContractsTitle instanceof HTMLElement) {
-        personalContractsTitle.textContent = `Contracts sent to ${name}`;
+        personalContractsTitle.textContent = `Personnel file · ${name}`;
     }
     if (personalContractsDescription instanceof HTMLElement) {
         const contractCount = matchingCards.length;
-        personalContractsDescription.textContent = `${contractCount} ${contractCount === 1 ? 'contract' : 'contracts'} · Remove access for this person only, or delete for everyone.`;
+        personalContractsDescription.textContent = `${contractCount} ${contractCount === 1 ? 'document' : 'documents'} · A single organized view of contracts and HR files shared with this person.`;
     }
     personalContractsList.replaceChildren();
+    personalContractsList.dataset.activeFilter = 'all';
+    if (personalContractsSearch instanceof HTMLInputElement) personalContractsSearch.value = '';
+    personalContractsModal.querySelectorAll('[data-personal-contract-filter]').forEach((button) => {
+        button.setAttribute('aria-pressed', button.dataset.personalContractFilter === 'all' ? 'true' : 'false');
+    });
+
+    let attentionCount = 0;
+    let reviewCount = 0;
+    let completedCount = 0;
 
     if (matchingCards.length === 0) {
         const emptyMessage = document.createElement('p');
         emptyMessage.className = 'contract-recipient-contract-empty';
-        emptyMessage.textContent = 'No contracts have been sent to this recipient yet.';
+        emptyMessage.textContent = 'This personnel file is empty. Documents shared by HR will appear here.';
         personalContractsList.append(emptyMessage);
     }
 
@@ -564,20 +575,29 @@ const openPersonalContracts = (trigger) => {
         if (!(recipientStatus instanceof HTMLElement)) return;
 
         const title = card.querySelector('.contract-title-row h3')?.textContent?.trim() || 'Untitled contract';
+        const filename = card.querySelector('.contract-filename')?.textContent?.trim() || '';
         const sentDate = card.querySelector('.contract-card-meta span')?.textContent?.trim() || '';
         const responseRequired = card.dataset.contractResponseMode === 'requires_return';
         const recipientStatusLabel = recipientStatus.querySelector('span')?.textContent?.trim() || 'Action needed';
         const row = document.createElement('article');
         row.className = 'contract-recipient-contract-row';
+        row.dataset.search = `${title} ${filename}`.toLowerCase();
 
         const header = document.createElement('div');
         header.className = 'contract-recipient-contract-header';
+        const fileIcon = document.createElement('span');
+        fileIcon.className = 'contract-recipient-contract-icon';
+        fileIcon.setAttribute('aria-hidden', 'true');
+        fileIcon.textContent = filename.split('.').pop()?.slice(0, 4).toUpperCase() || 'FILE';
+        const heading = document.createElement('div');
+        heading.className = 'contract-recipient-contract-heading';
         const contractTitle = document.createElement('h3');
         contractTitle.textContent = title;
         const date = document.createElement('span');
         date.className = 'contract-recipient-contract-date';
         date.textContent = sentDate;
-        header.append(contractTitle, date);
+        heading.append(contractTitle, date);
+        header.append(fileIcon, heading);
 
         const mode = document.createElement('p');
         mode.className = `contract-recipient-contract-mode ${responseRequired ? 'response-required' : 'final-copy'}`;
@@ -600,6 +620,15 @@ const openPersonalContracts = (trigger) => {
         );
         const isCompleted = recipientStatusLabel === 'Approved'
             || (!responseRequired && recipientStatusLabel.startsWith('Opened'));
+        const filter = isAwaitingApproval || needsRevision
+            ? 'review'
+            : awaitingEmployee
+                ? 'action'
+                : 'complete';
+        row.dataset.filter = filter;
+        if (filter === 'review') reviewCount++;
+        else if (filter === 'action') attentionCount++;
+        else completedCount++;
         status.textContent = isAwaitingApproval
             ? 'Sent for approval · awaiting HR review'
             : needsRevision
@@ -628,16 +657,16 @@ const openPersonalContracts = (trigger) => {
             }
         });
 
-        const actions = document.createElement('div');
+        const actions = document.createElement('details');
         actions.className = 'contract-recipient-contract-actions';
-        const actionsHeading = document.createElement('span');
+        const actionsHeading = document.createElement('summary');
         actionsHeading.className = 'contract-recipient-contract-actions-heading';
-        actionsHeading.textContent = 'Recipient access';
+        actionsHeading.textContent = 'Manage access and retention';
         actions.append(actionsHeading);
 
         const removeAccessForm = createRecipientContractAction(
             recipientStatus.dataset.recipientRemovalUrl,
-            'Remove from this person',
+            'Remove access for this person',
             'contract-action-secondary',
             `Remove ${name}'s access to "${title}"? They will no longer be able to view or download it.`,
         );
@@ -655,11 +684,73 @@ const openPersonalContracts = (trigger) => {
         personalContractsList.append(row);
     });
 
+    if (personalContractsSummary instanceof HTMLElement) {
+        personalContractsSummary.replaceChildren();
+        [
+            ['Documents', matchingCards.length, 'total'],
+            ['Needs attention', attentionCount, 'action'],
+            ['With HR', reviewCount, 'review'],
+            ['Complete', completedCount, 'complete'],
+        ].forEach(([label, count, kind]) => {
+            const item = document.createElement('div');
+            item.className = `contract-recipient-archive-stat ${kind}`;
+            const value = document.createElement('strong');
+            value.textContent = String(count);
+            const caption = document.createElement('span');
+            caption.textContent = label;
+            item.append(value, caption);
+            personalContractsSummary.append(item);
+        });
+    }
+
     personalContractsTrigger = trigger;
     personalContractsModal.hidden = false;
     document.body.style.overflow = 'hidden';
     personalContractsModal.querySelector('[data-close-personal-contracts]')?.focus();
 };
+
+const filterPersonalContracts = () => {
+    if (
+        !(personalContractsList instanceof HTMLElement)
+        || !(personalContractsSearch instanceof HTMLInputElement)
+    ) return;
+
+    const filter = personalContractsList.dataset.activeFilter || 'all';
+    const query = personalContractsSearch.value.trim().toLowerCase();
+    let visibleCount = 0;
+    personalContractsList.querySelectorAll('.contract-recipient-contract-row').forEach((row) => {
+        const matchesFilter = filter === 'all' || row.dataset.filter === filter;
+        const matchesQuery = !query || (row.dataset.search || '').includes(query);
+        row.hidden = !(matchesFilter && matchesQuery);
+        if (!row.hidden) visibleCount++;
+    });
+    let emptyState = personalContractsList.querySelector('.contract-recipient-contract-filter-empty');
+    if (visibleCount === 0 && personalContractsList.querySelector('.contract-recipient-contract-row')) {
+        if (!(emptyState instanceof HTMLElement)) {
+            emptyState = document.createElement('p');
+            emptyState.className = 'contract-recipient-contract-empty contract-recipient-contract-filter-empty';
+            personalContractsList.append(emptyState);
+        }
+        emptyState.textContent = query
+            ? 'No documents match your search in this personnel file.'
+            : 'No documents match this filter.';
+        emptyState.hidden = false;
+    } else if (emptyState instanceof HTMLElement) {
+        emptyState.hidden = true;
+    }
+};
+
+personalContractsSearch?.addEventListener('input', filterPersonalContracts);
+personalContractsModal?.querySelectorAll('[data-personal-contract-filter]').forEach((button) => {
+    button.addEventListener('click', () => {
+        if (!(personalContractsList instanceof HTMLElement)) return;
+        personalContractsList.dataset.activeFilter = button.dataset.personalContractFilter || 'all';
+        personalContractsModal.querySelectorAll('[data-personal-contract-filter]').forEach((filterButton) => {
+            filterButton.setAttribute('aria-pressed', filterButton === button ? 'true' : 'false');
+        });
+        filterPersonalContracts();
+    });
+});
 
 const openContractDetails = (trigger, focusTrigger = trigger, recipientUserId = '') => {
     if (
