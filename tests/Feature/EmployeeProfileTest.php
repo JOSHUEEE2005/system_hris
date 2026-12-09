@@ -115,6 +115,39 @@ class EmployeeProfileTest extends TestCase
             ->assertDontSee('2002-04-15');
     }
 
+    public function test_legacy_intern_employee_record_uses_internship_labels(): void
+    {
+        $department = Department::firstOrCreate(['department_name' => 'Internal Org']);
+        $employee = Employee::create([
+            'employee_no' => 'INT-509',
+            'first_name' => 'Jamie',
+            'last_name' => 'Intern',
+            'position' => 'Information Technology Intern',
+            'department_id' => $department->id,
+            'employment_type' => 'Employment',
+            'employment_status' => 'Active',
+            'hire_date' => '2026-10-17',
+            'last_date' => '2027-04-17',
+        ]);
+        $user = $this->createEmployeeUser('Jamie Intern', 'jamie@example.com', [
+            'employee_id' => $employee->id,
+            'worker_classification' => 'Intern',
+        ]);
+
+        $this->actingAs($user)->get(route('employee.profile'))
+            ->assertOk()
+            ->assertSee('Jamie Intern')
+            ->assertSee('Information Technology Intern')
+            ->assertSee('Intern number')
+            ->assertSee('INT-509')
+            ->assertSee('Internship start')
+            ->assertSee('Oct 17, 2026')
+            ->assertSee('Internship end')
+            ->assertSee('Apr 17, 2027')
+            ->assertDontSee('Employment type')
+            ->assertDontSee('Employee number');
+    }
+
     public function test_admin_also_has_a_link_to_their_own_profile(): void
     {
         $user = User::create([
