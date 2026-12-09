@@ -148,7 +148,7 @@ class EmployeeProfileTest extends TestCase
             ->assertDontSee('Employee number');
     }
 
-    public function test_admin_also_has_a_link_to_their_own_profile(): void
+    public function test_admin_profile_page_has_no_sidebar_link(): void
     {
         $user = User::create([
             'name' => 'HR Administrator',
@@ -160,7 +160,7 @@ class EmployeeProfileTest extends TestCase
 
         $this->actingAs($user)->get(route('employee.profile'))
             ->assertOk()
-            ->assertSee('href="'.route('employee.profile').'"', false)
+            ->assertDontSee('href="'.route('employee.profile').'"', false)
             ->assertSee('HR Administrator');
     }
 

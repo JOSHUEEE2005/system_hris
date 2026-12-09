@@ -144,7 +144,6 @@
             class="{{ ($canAccessAdminHome && request()->routeIs('admin.dashboard')) || (! $canAccessAdminHome && request()->routeIs('stay-tuned')) ? 'active' : '' }}"
             href="{{ $canAccessAdminHome ? route('admin.dashboard') : route('stay-tuned') }}"
         ><span class="sa-icon">⌂</span><span class="sa-nav-label">HOME</span></a>
-        <a class="{{ request()->routeIs('employee.profile') ? 'active' : '' }}" href="{{ route('employee.profile') }}"><span class="sa-icon">♙</span><span class="sa-nav-label">Profile</span></a>
         @if ($canAccessAdminHome)
             <a class="{{ request()->routeIs('admin.users') ? 'active' : '' }}" href="{{ route('admin.users') }}"><span class="sa-icon">♙</span><span class="sa-nav-label">User</span></a>
             @if ($viewer->hasPermission('users.manage') || $viewer->hasPermission('employees.manage'))
@@ -159,6 +158,7 @@
                 <a class="{{ request()->routeIs('admin.history') ? 'active' : '' }}" href="{{ route('admin.history') }}"><span class="sa-icon">↺</span><span class="sa-nav-label">History</span></a>
             @endif
         @else
+            <a class="{{ request()->routeIs('employee.profile') ? 'active' : '' }}" href="{{ route('employee.profile') }}"><span class="sa-icon">♙</span><span class="sa-nav-label">Profile</span></a>
             <a class="{{ request()->routeIs('admin.contracts*') ? 'active' : '' }}" href="{{ route('admin.contracts') }}"><span class="sa-icon">♧</span><span class="sa-nav-label">Contracts</span></a>
             <a class="{{ request()->routeIs('employee.calendar') ? 'active' : '' }}" href="{{ route('employee.calendar') }}"><span class="sa-icon">▣</span><span class="sa-nav-label">Calendar</span></a>
             @if ($viewer->hasPermission('leave_requests.self_manage'))
