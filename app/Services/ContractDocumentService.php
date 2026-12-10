@@ -36,6 +36,7 @@ class ContractDocumentService
         'converted-pdf-header',
         'converted-pdf-page-break',
         'converted-pdf-spacer',
+        'converted-pdf-rule',
         'converted-pdf-image',
         'converted-pdf-text',
         'converted-pdf-table',
@@ -445,6 +446,17 @@ for page in document:
                 for family in (pdf_font_family(span.get("font")) for span in visible_spans)
                 if family
             ]).most_common(1)[0][0],
+            "font_weight": "bold" if sum(
+                bool(span.get("flags", 0) & 16)
+                or "bold" in str(span.get("font", "")).lower()
+                for span in visible_spans
+            ) > len(visible_spans) / 2 else "normal",
+            "font_color": "{:06x}".format(Counter(
+                span["color"] for span in visible_spans
+                if isinstance(span.get("color"), int)
+            ).most_common(1)[0][0] & 0xFFFFFF) if any(
+                isinstance(span.get("color"), int) for span in visible_spans
+            ) else None,
             "text": text,
         })
 
@@ -472,7 +484,28 @@ for page in document:
             "image": base64.b64encode(pixmap.tobytes("jpg", jpg_quality=88)).decode("ascii"),
         })
 
-    items = blocks + image_items + [
+    rule_items = []
+    for drawing in drawings:
+        rect = pymupdf.Rect(drawing["rect"])
+        if rect.is_empty or rect.height > 2 or rect.width < 24 or any(
+            rect.intersects(table_box) for table_box in table_boxes
+        ):
+            continue
+        color = drawing.get("fill") or drawing.get("color")
+        if not color:
+            continue
+        rule_items.append({
+            "y": rect.y0,
+            "x": rect.x0,
+            "width": rect.width,
+            "height": max(0.5, rect.height),
+            "rule": True,
+            "color": "{:02x}{:02x}{:02x}".format(
+                *(max(0, min(255, round(channel * 255))) for channel in color)
+            ),
+        })
+
+    items = blocks + image_items + rule_items + [
         {
             "y": table["bbox"][1],
             "x": table["bbox"][0],
@@ -613,19 +646,46 @@ PY;
                         .'<img class="converted-pdf-image" src="data:image/jpeg;base64,'.$item['image'].'" '
                         .'alt="Image from original PDF" style="width:'.number_format($imageWidth, 2, '.', '').'pt">'
                         .'</p>';
+                } elseif (isset($item['rule'])) {
+                    $left = max(0, min(100, (float) $item['x'] / $pageWidth * 100));
+                    $width = max(1, min(100 - $left, (float) $item['width'] / $pageWidth * 100));
+                    $color = preg_match('/^[a-f0-9]{6}$/i', (string) ($item['color'] ?? ''))
+                        ? strtolower((string) $item['color'])
+                        : '000000';
+                    $html .= '<p class="converted-pdf-rule" style="margin-left:'.$left.'%;width:'.$width
+                        .'%;border-bottom:1pt solid #'.$color.'"></p>';
                 } else {
                     $text = nl2br(htmlspecialchars((string) $item['text'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), false);
                     $left = max(0, min(100, (float) $item['x'] / $pageWidth * 100));
                     $width = max(1, min(100 - $left, (float) ($item['width'] ?? $pageWidth) / $pageWidth * 100));
-                    $fontSize = max(0, (float) ($item['font_size'] ?? 10));
+                    $fontSize = max(2, min(200, (float) ($item['font_size'] ?? 10)));
                     $fontFamily = (string) ($item['font_family'] ?? 'DejaVu Sans');
                     if (! preg_match('/^[A-Za-z0-9 _-]{1,60}$/D', $fontFamily)) {
                         $fontFamily = 'DejaVu Sans';
                     }
+                    $fontWeight = in_array($item['font_weight'] ?? '', ['bold', 'normal'], true)
+                        ? $item['font_weight']
+                        : 'normal';
+                    $fontColor = preg_match('/^[a-f0-9]{6}$/i', (string) ($item['font_color'] ?? ''))
+                        ? strtolower((string) $item['font_color'])
+                        : null;
+                    $textStyles = [
+                        'margin-left:'.$left.'%',
+                        'width:'.$width.'%',
+                        'font-size:'.number_format($fontSize, 2, '.', '').'pt',
+                        'font-family:'.$fontFamily.',Helvetica',
+                        'font-weight:'.$fontWeight,
+                        'white-space:nowrap',
+                    ];
+                    if ($fontColor !== null) {
+                        $textStyles[] = 'color:#'.$fontColor;
+                    }
                     $html .= '<p class="converted-pdf-text" data-pdf-font-size="'
                         .number_format($fontSize, 2, '.', '').'" data-pdf-font-family="'
                         .htmlspecialchars($fontFamily, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
-                        .'" style="margin-left:'.$left.'%;width:'.$width.'%">'
+                        .'" data-pdf-font-weight="'.$fontWeight.'"'
+                        .($fontColor !== null ? ' data-pdf-font-color="'.$fontColor.'"' : '')
+                        .' style="'.implode(';', $textStyles).'">'
                         .$text.'</p>';
                 }
 
@@ -782,13 +842,25 @@ PY;
             if (! preg_match('/^[A-Za-z0-9 _-]{1,60}$/D', $fontFamily)) {
                 $fontFamily = 'DejaVu Sans';
             }
+            $fontSize = max(2, min(200, (float) ($item['font_size'] ?? 10)));
+            $fontWeight = in_array($item['font_weight'] ?? '', ['bold', 'normal'], true)
+                ? $item['font_weight']
+                : 'normal';
+            $fontColor = preg_match('/^[a-f0-9]{6}$/i', (string) ($item['font_color'] ?? ''))
+                ? strtolower((string) $item['font_color'])
+                : null;
             $html .= '<p class="converted-pdf-text" '
                 .'data-pdf-x="'.number_format(max(0, (float) ($item['x'] ?? 0)), 2, '.', '').'" '
                 .'data-pdf-y="'.number_format($itemY, 2, '.', '').'" '
                 .'data-pdf-width="'.number_format(max(0, (float) ($item['width'] ?? 0)), 2, '.', '').'" '
                 .'data-pdf-height="'.number_format(max(0, (float) ($item['height'] ?? 0)), 2, '.', '').'" '
-                .'data-pdf-font-size="'.number_format(max(0, (float) ($item['font_size'] ?? 10)), 2, '.', '').'" '
-                .'data-pdf-font-family="'.htmlspecialchars($fontFamily, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'">'
+                .'data-pdf-font-size="'.number_format($fontSize, 2, '.', '').'" '
+                .'data-pdf-font-family="'.htmlspecialchars($fontFamily, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'" '
+                .'data-pdf-font-weight="'.$fontWeight.'"'
+                .($fontColor !== null ? ' data-pdf-font-color="'.$fontColor.'"' : '')
+                .' style="font-size:'.number_format($fontSize, 2, '.', '').'pt;font-family:'.$fontFamily
+                .',Helvetica;font-weight:'.$fontWeight.';white-space:nowrap'
+                .($fontColor !== null ? ';color:#'.$fontColor : '').'">'
                 .$text.'</p>';
             $previousBottom = max($previousBottom, $itemY + max(0, (float) ($item['height'] ?? 0)));
         }
@@ -887,9 +959,18 @@ PY;
             $rowCells = array_values(array_filter($row, 'is_array'));
             $isSection = count($rowCells) === 1
                 && ((float) $rowCells[0]['rect'][2] - (float) $rowCells[0]['rect'][0]) >= $tableWidth * 0.8;
+            $nonEmptyRowCells = array_values(array_filter(
+                $rowCells,
+                fn (array $cell): bool => trim((string) ($cell['text'] ?? '')) !== '',
+            ));
+            $allNonEmptyCellsAreBold = $nonEmptyRowCells !== []
+                && count(array_filter(
+                    $nonEmptyRowCells,
+                    fn (array $cell): bool => ($cell['font_weight'] ?? '') === 'bold',
+                )) === count($nonEmptyRowCells);
             $isHeader = count(array_filter($texts, fn (string $text): bool => in_array(strtoupper(trim($text)), [
                 'STATUS', 'DESCRIPTION', 'ORGANIZATION', 'RESPONSIBILITY', 'REMARKS',
-            ], true))) >= 3;
+            ], true))) >= 3 || ($rowIndex <= 1 && $allNonEmptyCellsAreBold);
             $isBlueSeparator = in_array($rowIndex, $table['blue_separator_rows'] ?? [], true);
             $rowClass = $isSection
                 ? ' class="converted-pdf-section-row"'
@@ -1218,13 +1299,14 @@ PY;
             .'p{margin:0 0 10pt}.converted-pdf-page{box-sizing:border-box;width:'.$width.';min-height:0!important;margin:0;border:0;background:#fff;page-break-inside:auto}'
             .'.converted-pdf-header{display:block;width:100%;height:auto;margin:0}'
             .'.converted-pdf-spacer{height:0;line-height:0;margin:0;padding:0}'
+            .'.converted-pdf-rule{height:0;line-height:0;margin:0;padding:0}'
             .'.converted-pdf-image{display:block;height:auto;max-width:100%}'
             .'.converted-pdf-layout{width:100%;margin:0;border-collapse:collapse;table-layout:fixed}'
             .'.converted-pdf-layout td{border:0;padding:0;vertical-align:top}'
             .'.converted-pdf-layout .converted-pdf-text{margin:0;white-space:nowrap}'
             .'.converted-pdf-table{table-layout:fixed;border-collapse:collapse;font-size:10pt;line-height:1.1;margin-top:0;margin-bottom:12pt}'
-            .'.converted-pdf-table td,.converted-pdf-table th{border:1px solid #111;padding:1pt .5pt;line-height:1;vertical-align:middle}'
-            .'.converted-pdf-table .converted-pdf-header-row th{background:#d3d3d3;color:#111;text-align:center;font-size:10pt}'
+            .'.converted-pdf-table td,.converted-pdf-table th{border:1px solid #111;padding:1pt .5pt;line-height:1;letter-spacing:-.1pt;vertical-align:middle}'
+            .'.converted-pdf-table .converted-pdf-header-row th{background:#fff;color:#111;text-align:center;font-size:10pt}'
             .'.converted-pdf-table .converted-pdf-section-cell{background:#163666;color:#fff;font-weight:bold;text-align:left}'
             .'.converted-pdf-table .converted-pdf-checkbox-cell{font-family:DejaVu Sans,sans-serif;font-size:9pt;line-height:1;text-align:center}'
             .'.converted-pdf-table .converted-pdf-cell{background:#fff;color:#111}'
@@ -1557,9 +1639,15 @@ PY;
 
                 continue;
             }
-            if (in_array($tag, ['td', 'th'], true) && $name === 'data-pdf-font-weight'
+            if (in_array($tag, ['p', 'td', 'th'], true) && $name === 'data-pdf-font-weight'
                 && in_array($value, ['bold', 'normal'], true)) {
                 $element->setAttribute($name, $value);
+
+                continue;
+            }
+            if ($tag === 'p' && $name === 'data-pdf-font-color'
+                && preg_match('/^[a-f0-9]{6}$/i', $value)) {
+                $element->setAttribute($name, strtolower($value));
 
                 continue;
             }
@@ -1640,15 +1728,23 @@ PY;
             } elseif (in_array($tag, ['td', 'th'], true) && $property === 'height'
                 && preg_match('/^[0-9]{1,3}(?:\.[0-9]+)?pt$/', $value)) {
                 $safe[] = $property.':'.$value;
-            } elseif (in_array($tag, ['td', 'th'], true) && $property === 'font-size'
+            } elseif (in_array($tag, ['p', 'td', 'th'], true) && $property === 'font-size'
                 && preg_match('/^([0-9]{1,3}(?:\.[0-9]{1,2})?)pt$/', $value, $fontSizeMatch)
                 && (float) $fontSizeMatch[1] > 0 && (float) $fontSizeMatch[1] <= 200) {
                 $safe[] = $property.':'.$value;
-            } elseif (in_array($tag, ['td', 'th'], true) && $property === 'font-family'
+            } elseif (in_array($tag, ['p', 'td', 'th'], true) && $property === 'font-family'
                 && preg_match('/^[a-z0-9 _-]{1,60}(?:,[a-z0-9 _-]{1,60})*$/D', $value)) {
                 $safe[] = $property.':'.$value;
-            } elseif (in_array($tag, ['td', 'th'], true) && $property === 'font-weight'
+            } elseif (in_array($tag, ['p', 'td', 'th'], true) && $property === 'font-weight'
                 && in_array($value, ['bold', 'normal'], true)) {
+                $safe[] = $property.':'.$value;
+            } elseif ($tag === 'p' && $property === 'color'
+                && preg_match('/^#[a-f0-9]{6}$/D', $value)) {
+                $safe[] = $property.':'.$value;
+            } elseif ($tag === 'p' && $property === 'white-space' && $value === 'nowrap') {
+                $safe[] = $property.':'.$value;
+            } elseif ($tag === 'p' && $property === 'border-bottom'
+                && preg_match('/^[0-9]+(?:\.[0-9]+)?pt solid #[a-f0-9]{6}$/D', $value)) {
                 $safe[] = $property.':'.$value;
             } elseif ($property === 'text-align' && in_array($tag, ['td', 'th'], true)
                 && in_array($value, ['left', 'center', 'right'], true)) {
@@ -1703,6 +1799,27 @@ PY;
 
             return '<w:p/>';
         }
+        if ($tag === 'p' && in_array('converted-pdf-rule', preg_split('/\s+/', trim($node->getAttribute('class'))), true)) {
+            $style = $node->getAttribute('style');
+            $pageWidth = $this->wordConvertedPageWidthTwips ?? 0;
+            $leftIndent = preg_match('/(?:^|;)\s*margin-left\s*:\s*([0-9]+(?:\.[0-9]+)?)%/i', $style, $leftMatch)
+                ? (int) round($pageWidth * (float) $leftMatch[1] / 100)
+                : 0;
+            $ruleWidth = preg_match('/(?:^|;)\s*width\s*:\s*([0-9]+(?:\.[0-9]+)?)%/i', $style, $widthMatch)
+                ? (int) round($pageWidth * (float) $widthMatch[1] / 100)
+                : max(0, $pageWidth - $leftIndent);
+            $rightIndent = max(0, $pageWidth - $leftIndent - $ruleWidth);
+            $color = preg_match('/border-bottom\s*:\s*[0-9]+(?:\.[0-9]+)?pt\s+solid\s+#([a-f0-9]{6})/i', $style, $colorMatch)
+                ? strtoupper($colorMatch[1])
+                : '000000';
+            $indents = $pageWidth > 0
+                ? '<w:ind'.($leftIndent > 0 ? ' w:left="'.$leftIndent.'"' : '')
+                    .($rightIndent > 0 ? ' w:right="'.$rightIndent.'"' : '').'/>'
+                : '';
+
+            return '<w:p><w:pPr>'.$indents.'<w:spacing w:before="0" w:after="0"/>'
+                .'<w:pBdr><w:bottom w:val="single" w:sz="6" w:color="'.$color.'"/></w:pBdr></w:pPr></w:p>';
+        }
         if ($tag === 'ul' || $tag === 'ol') {
             $list = '';
             $number = (int) ($node->getAttribute('start') ?: 1);
@@ -1752,6 +1869,13 @@ PY;
                     'fontFamily' => $this->wordPdfFontFamily($node),
                 ])
                 : $format;
+            if ($convertedPdfText && $node->getAttribute('data-pdf-font-weight') === 'bold') {
+                $inlineFormat['bold'] = true;
+            }
+            $fontColor = $node->getAttribute('data-pdf-font-color');
+            if ($convertedPdfText && preg_match('/^[a-f0-9]{6}$/i', $fontColor)) {
+                $inlineFormat['color'] = strtoupper($fontColor);
+            }
 
             return '<w:p>'.$properties.$this->renderWordInline($node, $inlineFormat).'</w:p>';
         }
@@ -1949,7 +2073,6 @@ PY;
             } elseif ($isHeaderRow && strtolower($cell->tagName) === 'th') {
                 $cellFormat['bold'] = true;
                 $cellFormat['alignment'] = 'center';
-                $cellFill = 'D3D3D3';
             } elseif ($isSeparatorRow) {
                 $cellFormat['color'] = '1F3863';
                 $cellFill = '1F3863';
@@ -2156,12 +2279,20 @@ PY;
                 $content .= '<w:r><w:tab/></w:r>';
                 $currentPosition = $item['indent'];
             }
+            $format = [
+                'fontSize' => $this->wordPdfFontSize($item['node']),
+                'fontFamily' => $this->wordPdfFontFamily($item['node']),
+            ];
+            if ($item['node']->getAttribute('data-pdf-font-weight') === 'bold') {
+                $format['bold'] = true;
+            }
+            $fontColor = $item['node']->getAttribute('data-pdf-font-color');
+            if (preg_match('/^[a-f0-9]{6}$/i', $fontColor)) {
+                $format['color'] = strtoupper($fontColor);
+            }
             $content .= $this->renderWordInline(
                 $item['node'],
-                [
-                    'fontSize' => $this->wordPdfFontSize($item['node']),
-                    'fontFamily' => $this->wordPdfFontFamily($item['node']),
-                ],
+                $format,
             );
             $currentPosition = max($currentPosition, $item['indent'] + $item['width']);
         }
@@ -2433,13 +2564,14 @@ PY;
             .'th,td{border:1px solid #111;padding:3pt;text-align:left}th{background:#d3d3d3;color:#111;font-size:8pt}'
             .'.converted-pdf-page{box-sizing:border-box;margin:0 auto 20pt;border:1px solid #d1d5db;background:#fff;box-shadow:0 2px 8px #173b5912;page-break-after:always}.converted-pdf-header{display:block;width:100%;height:auto;margin-bottom:8pt}'
             .'.converted-pdf-spacer{height:0;line-height:0;margin:0;padding:0}'
+            .'.converted-pdf-rule{height:0;line-height:0;margin:0;padding:0}'
             .'.converted-pdf-image{display:block;height:auto;max-width:100%}'
             .'.converted-pdf-layout{width:100%;margin:0;border-collapse:collapse;table-layout:fixed}'
             .'.converted-pdf-layout td{border:0;padding:0;vertical-align:top}'
             .'.converted-pdf-layout .converted-pdf-text{margin:0;white-space:nowrap}'
             .'.converted-pdf-table{table-layout:fixed;border-collapse:collapse;font-size:10pt;line-height:1;margin-top:3pt;margin-bottom:5pt}'
-            .'.converted-pdf-table td,.converted-pdf-table th{border:1px solid #111;padding:2pt 3pt;line-height:1;vertical-align:middle}'
-            .'.converted-pdf-table .converted-pdf-header-row th{background:#d3d3d3;color:#111;text-align:center;font-size:10pt}'
+            .'.converted-pdf-table td,.converted-pdf-table th{border:1px solid #111;padding:2pt 3pt;line-height:1;letter-spacing:-.1pt;vertical-align:middle}'
+            .'.converted-pdf-table .converted-pdf-header-row th{background:#fff;color:#111;text-align:center;font-size:10pt}'
             .'.converted-pdf-table .converted-pdf-section-cell{background:#163666;color:#fff;font-weight:bold;text-align:left}'
             .'.converted-pdf-table .converted-pdf-checkbox-cell{font-family:DejaVu Sans,sans-serif;font-size:9pt;line-height:1;text-align:center}'
             .'.converted-pdf-table .converted-pdf-cell{background:#fff;color:#111}'

@@ -463,7 +463,7 @@ class ContractsWorkflowTest extends TestCase
         $this->assertStringContainsString('<w:sz w:val="18"/>', $documentXml);
         $this->assertStringContainsString('<w:rFonts w:ascii="Arial" w:hAnsi="Arial"/>', $documentXml);
         $this->assertStringContainsString('<w:vAlign w:val="center"/>', $documentXml);
-        $this->assertStringContainsString('<w:shd w:fill="D3D3D3"/>', $documentXml);
+        $this->assertStringNotContainsString('<w:shd w:fill="D3D3D3"/>', $documentXml);
         $this->assertStringContainsString('<w:shd w:fill="163666"/>', $documentXml);
         $this->assertStringContainsString('w:color="111111"', $documentXml);
         $this->assertStringContainsString('<w:trHeight w:val="240" w:hRule="atLeast"/>', $documentXml);
@@ -507,6 +507,8 @@ class ContractsWorkflowTest extends TestCase
         $this->assertSame(2, substr_count($html, 'font-size:12.48pt'));
         $this->assertSame(2, substr_count($html, 'font-family:calibri,helvetica'));
         $this->assertSame(2, substr_count($html, 'data-pdf-font-weight="bold"'));
+        $this->assertStringContainsString('class="converted-pdf-header-row"', $html);
+        $this->assertStringContainsString('<th class="converted-pdf-heading-cell"', $html);
         $preview = $service->renderHtmlPreview($html);
         $this->assertStringContainsString('font-size:10pt', $preview);
         $this->assertStringContainsString('font-family:calibri,helvetica', $preview);
@@ -546,6 +548,8 @@ class ContractsWorkflowTest extends TestCase
                 'height' => 11.64,
                 'font_size' => 10,
                 'font_family' => 'DejaVu Sans',
+                'font_weight' => 'bold',
+                'font_color' => 'ff0000',
                 'text' => 'FORM',
             ]],
         ]]);
@@ -553,11 +557,78 @@ class ContractsWorkflowTest extends TestCase
 
         $this->assertStringContainsString('data-pdf-font-size="10.00"', $html);
         $this->assertStringContainsString('data-pdf-font-family="DejaVu Sans"', $html);
-        $this->assertWordPdfTextLayout($service->renderDocx($html));
+        $this->assertStringContainsString('font-size:10.00pt', $html);
+        $this->assertStringContainsString('font-weight:bold', $html);
+        $this->assertStringContainsString('color:#ff0000', $html);
+
+        $docx = $service->renderDocx($html);
+        $this->assertWordPdfTextLayout($docx);
+        $this->assertWordDocumentContains($docx, '<w:b/>');
+        $this->assertWordDocumentContains($docx, '<w:color w:val="FF0000"/>');
 
         $legacyHtml = preg_replace('/\s+data-pdf-font-(?:size|family)="[^"]*"/', '', $html);
         $this->assertIsString($legacyHtml);
         $this->assertWordPdfTextLayout($service->renderDocx($legacyHtml));
+    }
+
+    public function test_converted_pdf_keeps_signature_rule_and_source_text_styling(): void
+    {
+        $service = new ContractDocumentService();
+        $method = new \ReflectionMethod(ContractDocumentService::class, 'structuredPdfToHtml');
+        $method->setAccessible(true);
+        $html = $method->invoke($service, [[
+            'width' => 612,
+            'height' => 792,
+            'items' => [
+                [
+                    'y' => 50,
+                    'x' => 450,
+                    'width' => 90,
+                    'height' => 12,
+                    'font_size' => 9.96,
+                    'font_family' => 'Arial',
+                    'font_weight' => 'bold',
+                    'font_color' => 'ff0000',
+                    'text' => 'ANNEX E',
+                ],
+                [
+                    'y' => 686,
+                    'x' => 66,
+                    'width' => 182,
+                    'height' => 1,
+                    'rule' => true,
+                    'color' => '000000',
+                ],
+            ],
+        ]]);
+        $html = $service->sanitizeHtml($html);
+
+        $this->assertStringContainsString('font-family:arial,helvetica', $html);
+        $this->assertStringContainsString('font-weight:bold', $html);
+        $this->assertStringContainsString('color:#ff0000', $html);
+        $this->assertStringContainsString('class="converted-pdf-rule"', $html);
+
+        $docx = $service->renderDocx($html);
+        $this->assertWordDocumentContains($docx, '<w:pBdr><w:bottom w:val="single" w:sz="6" w:color="000000"/></w:pBdr>');
+        $this->assertWordDocumentContains($docx, '<w:color w:val="FF0000"/>');
+    }
+
+    private function assertWordDocumentContains(string $docx, string $expected): void
+    {
+        $temporaryPath = tempnam(sys_get_temp_dir(), 'contract-docx-content-test-');
+        $this->assertNotFalse($temporaryPath);
+        try {
+            $this->assertNotFalse(file_put_contents($temporaryPath, $docx));
+            $archive = new \ZipArchive();
+            $this->assertTrue($archive->open($temporaryPath) === true);
+            $documentXml = $archive->getFromName('word/document.xml');
+            $archive->close();
+        } finally {
+            @unlink($temporaryPath);
+        }
+
+        $this->assertIsString($documentXml);
+        $this->assertStringContainsString($expected, $documentXml);
     }
 
     public function test_pdf_header_items_sharing_a_vertical_band_do_not_add_flow_spacing(): void
