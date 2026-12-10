@@ -477,6 +477,60 @@ class ContractsWorkflowTest extends TestCase
         $this->assertSame(0, $xpath->query('//w:rPr[count(w:rFonts) > 1]')->length);
     }
 
+    public function test_converted_pdf_table_uses_extracted_font_size_and_family_in_editor_and_exports(): void
+    {
+        $service = new ContractDocumentService();
+        $method = new \ReflectionMethod(ContractDocumentService::class, 'renderExtractedPdfTable');
+        $method->setAccessible(true);
+        $html = $method->invoke($service, [
+            'bbox' => [50, 100, 560, 150],
+            'columns' => [50, 300, 560],
+            'rows' => [[
+                [
+                    'rect' => [50, 100, 300, 130],
+                    'text' => 'Item Description',
+                    'font_size' => 12.48,
+                    'font_family' => 'Calibri',
+                    'font_weight' => 'bold',
+                ],
+                [
+                    'rect' => [300, 100, 560, 130],
+                    'text' => 'Status',
+                    'font_size' => 12.48,
+                    'font_family' => 'Calibri',
+                    'font_weight' => 'bold',
+                ],
+            ]],
+        ], 612);
+        $html = $service->sanitizeHtml($html);
+
+        $this->assertSame(2, substr_count($html, 'font-size:12.48pt'));
+        $this->assertSame(2, substr_count($html, 'font-family:calibri,helvetica'));
+        $this->assertSame(2, substr_count($html, 'data-pdf-font-weight="bold"'));
+        $preview = $service->renderHtmlPreview($html);
+        $this->assertStringContainsString('font-size:10pt', $preview);
+        $this->assertStringContainsString('font-family:calibri,helvetica', $preview);
+        $this->assertStringContainsString('/Helvetica', $service->renderPdf($html));
+
+        $docx = $service->renderDocx($html);
+        $temporaryPath = tempnam(sys_get_temp_dir(), 'contract-docx-font-test-');
+        $this->assertNotFalse($temporaryPath);
+        try {
+            $this->assertNotFalse(file_put_contents($temporaryPath, $docx));
+            $archive = new \ZipArchive();
+            $this->assertTrue($archive->open($temporaryPath) === true);
+            $documentXml = $archive->getFromName('word/document.xml');
+            $archive->close();
+        } finally {
+            @unlink($temporaryPath);
+        }
+
+        $this->assertIsString($documentXml);
+        $this->assertSame(2, substr_count($documentXml, '<w:sz w:val="25"/>'));
+        $this->assertSame(2, substr_count($documentXml, '<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/>'));
+        $this->assertSame(2, substr_count($documentXml, '<w:b/>'));
+    }
+
     public function test_standalone_pdf_text_uses_source_font_size_and_extra_word_width(): void
     {
         $service = new ContractDocumentService();

@@ -350,18 +350,26 @@ for page in document:
                 text = page.get_textbox(cell_rect).strip()
                 if not text and row_index < len(extracted) and column_index < len(extracted[row_index]):
                     text = extracted[row_index][column_index] or ""
-                clipped_spans = [
-                    span
-                    for block in text_blocks
-                    if "lines" in block
-                    for line in block["lines"]
-                    for span in line["spans"]
-                    if (span.get("text") or "").strip()
-                    and cell_rect.contains(pymupdf.Point(
-                        (span["bbox"][0] + span["bbox"][2]) / 2,
-                        (span["bbox"][1] + span["bbox"][3]) / 2,
-                    ))
-                ]
+                clipped_spans = []
+                for block in text_blocks:
+                    if "lines" not in block:
+                        continue
+                    for line in block["lines"]:
+                        for span in line["spans"]:
+                            if not (span.get("text") or "").strip():
+                                continue
+                            span_rect = pymupdf.Rect(span["bbox"])
+                            intersection = cell_rect & span_rect
+                            span_area = max(0.01, span_rect.get_area())
+                            center = pymupdf.Point(
+                                (span["bbox"][0] + span["bbox"][2]) / 2,
+                                (span["bbox"][1] + span["bbox"][3]) / 2,
+                            )
+                            if not intersection.is_empty and (
+                                cell_rect.contains(center)
+                                or intersection.get_area() >= span_area * 0.5
+                            ):
+                                clipped_spans.append(span)
                 for image in checkbox_images:
                     image_rect = pymupdf.Rect(image["bbox"])
                     image_center = pymupdf.Point(
@@ -380,6 +388,13 @@ for page in document:
                     ]
                     if font_families:
                         cell_data["font_family"] = Counter(font_families).most_common(1)[0][0]
+                    bold_spans = sum(
+                        bool(span.get("flags", 0) & 16)
+                        or "bold" in str(span.get("font", "")).lower()
+                        for span in clipped_spans
+                    )
+                    if bold_spans > len(clipped_spans) / 2:
+                        cell_data["font_weight"] = "bold"
                 cells.append(cell_data)
             rows.append(cells)
             if cell_rectangles:
@@ -936,17 +951,28 @@ PY;
                 $hasCheckbox = str_contains($text, "\u{2610}");
                 $escapedText = nl2br(htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), false);
                 $class = $hasCheckbox ? 'converted-pdf-checkbox-cell' : $class;
+                $cellStyles = ['height:'.$cellHeight.'pt'];
                 $fontAttributes = '';
                 if (is_numeric($cell['font_size'] ?? null) && (float) $cell['font_size'] > 0) {
+                    $fontSize = max(2, min(200, (float) $cell['font_size']));
                     $fontAttributes .= ' data-pdf-font-size="'
-                        .number_format((float) $cell['font_size'], 2, '.', '').'"';
+                        .number_format($fontSize, 2, '.', '').'"';
+                    $cellStyles[] = 'font-size:'.number_format($fontSize, 2, '.', '').'pt';
                 }
                 $fontFamily = (string) ($cell['font_family'] ?? '');
                 if (preg_match('/^[A-Za-z0-9 _-]{1,60}$/D', $fontFamily)) {
                     $fontAttributes .= ' data-pdf-font-family="'
                         .htmlspecialchars($fontFamily, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'"';
+                    $cellStyles[] = 'font-family:'.$fontFamily.',Helvetica';
                 }
-                $cellStyle = ' style="height:'.$cellHeight.'pt'.($hasCheckbox ? ';text-align:center' : '').'"';
+                if (($cell['font_weight'] ?? null) === 'bold') {
+                    $fontAttributes .= ' data-pdf-font-weight="bold"';
+                    $cellStyles[] = 'font-weight:bold';
+                }
+                if ($hasCheckbox) {
+                    $cellStyles[] = 'text-align:center';
+                }
+                $cellStyle = ' style="'.implode(';', $cellStyles).'"';
                 $html .= '<'.$tag.' class="'.$class.'"'.$spanAttrs.$fontAttributes.$cellStyle.'>'.$escapedText.'</'.$tag.'>';
 
                 for ($spanColumn = $column; $spanColumn < $column + $colspan; $spanColumn++) {
@@ -1196,9 +1222,9 @@ PY;
             .'.converted-pdf-layout{width:100%;margin:0;border-collapse:collapse;table-layout:fixed}'
             .'.converted-pdf-layout td{border:0;padding:0;vertical-align:top}'
             .'.converted-pdf-layout .converted-pdf-text{margin:0;white-space:nowrap}'
-            .'.converted-pdf-table{table-layout:fixed;border-collapse:collapse;font-size:6pt;line-height:1.1;margin-top:0;margin-bottom:12pt}'
+            .'.converted-pdf-table{table-layout:fixed;border-collapse:collapse;font-size:10pt;line-height:1.1;margin-top:0;margin-bottom:12pt}'
             .'.converted-pdf-table td,.converted-pdf-table th{border:1px solid #111;padding:1pt .5pt;line-height:1;vertical-align:middle}'
-            .'.converted-pdf-table .converted-pdf-header-row th{background:#d3d3d3;color:#111;text-align:center;font-size:6pt}'
+            .'.converted-pdf-table .converted-pdf-header-row th{background:#d3d3d3;color:#111;text-align:center;font-size:10pt}'
             .'.converted-pdf-table .converted-pdf-section-cell{background:#163666;color:#fff;font-weight:bold;text-align:left}'
             .'.converted-pdf-table .converted-pdf-checkbox-cell{font-family:DejaVu Sans,sans-serif;font-size:9pt;line-height:1;text-align:center}'
             .'.converted-pdf-table .converted-pdf-cell{background:#fff;color:#111}'
@@ -1531,6 +1557,12 @@ PY;
 
                 continue;
             }
+            if (in_array($tag, ['td', 'th'], true) && $name === 'data-pdf-font-weight'
+                && in_array($value, ['bold', 'normal'], true)) {
+                $element->setAttribute($name, $value);
+
+                continue;
+            }
             if (in_array($tag, ['p', 'td', 'th'], true) && $name === 'data-pdf-font-family'
                 && preg_match('/^[A-Za-z0-9 _-]{1,60}$/D', $value)) {
                 $element->setAttribute($name, $value);
@@ -1607,6 +1639,16 @@ PY;
                 $safe[] = $property.':'.$value;
             } elseif (in_array($tag, ['td', 'th'], true) && $property === 'height'
                 && preg_match('/^[0-9]{1,3}(?:\.[0-9]+)?pt$/', $value)) {
+                $safe[] = $property.':'.$value;
+            } elseif (in_array($tag, ['td', 'th'], true) && $property === 'font-size'
+                && preg_match('/^([0-9]{1,3}(?:\.[0-9]{1,2})?)pt$/', $value, $fontSizeMatch)
+                && (float) $fontSizeMatch[1] > 0 && (float) $fontSizeMatch[1] <= 200) {
+                $safe[] = $property.':'.$value;
+            } elseif (in_array($tag, ['td', 'th'], true) && $property === 'font-family'
+                && preg_match('/^[a-z0-9 _-]{1,60}(?:,[a-z0-9 _-]{1,60})*$/D', $value)) {
+                $safe[] = $property.':'.$value;
+            } elseif (in_array($tag, ['td', 'th'], true) && $property === 'font-weight'
+                && in_array($value, ['bold', 'normal'], true)) {
                 $safe[] = $property.':'.$value;
             } elseif ($property === 'text-align' && in_array($tag, ['td', 'th'], true)
                 && in_array($value, ['left', 'center', 'right'], true)) {
@@ -1896,6 +1938,9 @@ PY;
             if ($isConvertedPdfTable) {
                 $cellFormat['fontFamily'] = $this->wordPdfFontFamily($cell);
                 $cellFormat['fontSize'] = $this->wordPdfFontSize($cell, (int) ($tableFormat['fontSize'] ?? 12));
+                if ($cell->getAttribute('data-pdf-font-weight') === 'bold') {
+                    $cellFormat['bold'] = true;
+                }
             }
             if (in_array('converted-pdf-section-cell', $cellClasses, true)) {
                 $cellFormat['bold'] = true;
@@ -2392,9 +2437,9 @@ PY;
             .'.converted-pdf-layout{width:100%;margin:0;border-collapse:collapse;table-layout:fixed}'
             .'.converted-pdf-layout td{border:0;padding:0;vertical-align:top}'
             .'.converted-pdf-layout .converted-pdf-text{margin:0;white-space:nowrap}'
-            .'.converted-pdf-table{table-layout:fixed;border-collapse:collapse;font-size:7pt;line-height:1;margin-top:3pt;margin-bottom:5pt}'
+            .'.converted-pdf-table{table-layout:fixed;border-collapse:collapse;font-size:10pt;line-height:1;margin-top:3pt;margin-bottom:5pt}'
             .'.converted-pdf-table td,.converted-pdf-table th{border:1px solid #111;padding:2pt 3pt;line-height:1;vertical-align:middle}'
-            .'.converted-pdf-table .converted-pdf-header-row th{background:#d3d3d3;color:#111;text-align:center;font-size:7pt}'
+            .'.converted-pdf-table .converted-pdf-header-row th{background:#d3d3d3;color:#111;text-align:center;font-size:10pt}'
             .'.converted-pdf-table .converted-pdf-section-cell{background:#163666;color:#fff;font-weight:bold;text-align:left}'
             .'.converted-pdf-table .converted-pdf-checkbox-cell{font-family:DejaVu Sans,sans-serif;font-size:9pt;line-height:1;text-align:center}'
             .'.converted-pdf-table .converted-pdf-cell{background:#fff;color:#111}'
