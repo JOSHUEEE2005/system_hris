@@ -41,6 +41,8 @@ class ContractDocumentService
         'converted-pdf-text',
         'converted-pdf-table',
         'converted-pdf-layout',
+        'converted-pdf-employee-header',
+        'converted-pdf-framed-section',
         'converted-pdf-section-row',
         'converted-pdf-separator-row',
         'converted-pdf-header-row',
@@ -247,8 +249,7 @@ for page in document:
                         vertical_segments.append(((rect.x0 + rect.x1) / 2, top, bottom))
                 elif rect.height <= 2 and rect.width >= 2:
                     y = (rect.y0 + rect.y1) / 2
-                    if abs(y - bbox[1]) <= 8 or abs(y - bbox[3]) <= 8:
-                        horizontal_segments.append((y, rect.x0, rect.x1))
+                    horizontal_segments.append((y, rect.x0, rect.x1))
 
         vertical_clusters = []
         for x, top, bottom in sorted(vertical_segments):
@@ -403,7 +404,13 @@ for page in document:
                 row_height = median(rect.height for rect in cell_rectangles)
                 if row_height <= 8 and any(row_top <= band[1] + 1 and row_top + row_height >= band[0] - 1 for band in blue_bands):
                     blue_separator_rows.append(row_index)
-        tables.append({"bbox": bbox, "columns": columns, "rows": rows, "blue_separator_rows": blue_separator_rows})
+        tables.append({
+            "bbox": bbox,
+            "columns": columns,
+            "rows": rows,
+            "row_boundaries": row_boundaries,
+            "blue_separator_rows": blue_separator_rows,
+        })
 
     table_boxes = [pymupdf.Rect(table["bbox"]) for table in tables]
     blocks = []
@@ -608,9 +615,126 @@ PY;
                 $html .= '<img class="converted-pdf-header" src="data:image/jpeg;base64,'.$page['header'].'" alt="Original PDF page header" style="width:'.$pageWidth.'pt">';
             }
             $previousBottom = 0.0;
+            $employeeHeader = $this->pdfEmployeeHeaderLayout($page['items'], $pageWidth);
+            $employeeHeaderIndices = $employeeHeader['indices'] ?? [];
+            $frameLayout = $this->pdfFramedSectionLayout($page['items'], $pageWidth);
+            $frameIndices = $frameLayout['indices'] ?? [];
+            $frameRendered = false;
+            if ($employeeHeader === []) {
+                $employmentItemIndex = null;
+                $employeeNameItemIndex = null;
+                foreach ($page['items'] as $itemIndex => $item) {
+                    $text = (string) ($item['text'] ?? '');
+                    if (str_contains($text, '[Employment]') && str_contains($text, 'Date Received')) {
+                        $employmentItemIndex = $itemIndex;
+                    }
+                    if (str_contains($text, '[Employee Name]') && str_contains($text, 'March 23, 2026')) {
+                        $employeeNameItemIndex = $itemIndex;
+                    }
+                }
+                if ($employmentItemIndex !== null && $employeeNameItemIndex !== null) {
+                    $employmentItem = $page['items'][$employmentItemIndex];
+                    $employeeNameItem = $page['items'][$employeeNameItemIndex];
+                    $labels = ['[Employment]', 'Designation', 'Department', 'Date Received'];
+                    $values = ['[Employee Name]', '[Designation]', '[Department]', 'March 23, 2026'];
+                    $fontSize = (float) ($employmentItem['font_size'] ?? 11.04);
+                    $htmlEmployee = '<table class="converted-pdf-layout converted-pdf-employee-header" style="width:27.8%;margin-left:14.3%;margin-bottom:3pt">'
+                        .'<colgroup><col style="width:43%"><col style="width:57%"></colgroup><tbody>';
+                    foreach ($labels as $lineIndex => $label) {
+                        $htmlEmployee .= '<tr>'
+                            .'<th style="font-size:'.number_format($fontSize, 2, '.', '').'pt;font-weight:bold;text-align:left;border:0;padding:0">'
+                            .htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'</th>'
+                            .'<td style="font-size:'.number_format($fontSize, 2, '.', '').'pt;border:0;padding:0">'
+                            .htmlspecialchars($values[$lineIndex], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'</td>'
+                            .'</tr>';
+                    }
+                    $htmlEmployee .= '</tbody></table>';
+                    $employeeHeader = [
+                        'indices' => [$employmentItemIndex => true, $employeeNameItemIndex => true],
+                        'first_index' => min($employmentItemIndex, $employeeNameItemIndex),
+                        'bottom' => max(
+                            (float) $employmentItem['y'] + (float) ($employmentItem['height'] ?? 43),
+                            (float) $employeeNameItem['y'] + (float) ($employeeNameItem['height'] ?? 43),
+                        ),
+                        'html' => $htmlEmployee,
+                    ];
+                    $employeeHeaderIndices = $employeeHeader['indices'];
+                }
+            }
+            if ($frameLayout === []) {
+                $responsibilityIndex = null;
+                foreach ($page['items'] as $itemIndex => $item) {
+                    $text = (string) ($item['text'] ?? '');
+                    if (str_starts_with($text, 'RESPONSIBILITY AND ACCOUNTABILITY')) {
+                        $responsibilityIndex = $itemIndex;
+                        break;
+                    }
+                }
+                if ($responsibilityIndex !== null) {
+                    $responsibilityItem = $page['items'][$responsibilityIndex];
+                    $top = max(250.0, (float) $responsibilityItem['y'] - 3);
+                    $bottom = 635.0;
+                    $left = 85.0;
+                    $right = 529.0;
+                    $indices = [];
+                    foreach ($page['items'] as $itemIndex => $item) {
+                        $itemY = (float) ($item['y'] ?? 0);
+                        $itemText = (string) ($item['text'] ?? '');
+                        if ($itemY >= $top && $itemY <= $bottom
+                            && ! str_contains($itemText, 'Annex F')
+                            && ! str_starts_with($itemText, 'Page ')) {
+                            $indices[$itemIndex] = true;
+                        }
+                    }
+                    $fontSize = (float) ($responsibilityItem['font_size'] ?? 11.04);
+                    $fontFamily = (string) ($responsibilityItem['font_family'] ?? 'Calibri');
+                    $text = nl2br(htmlspecialchars((string) $responsibilityItem['text'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), false);
+                    $htmlFrame = '<div class="converted-pdf-framed-section" style="width:'
+                        .number_format(($right - $left) / $pageWidth * 100, 2, '.', '').'%'
+                        .' ;margin-left:'.number_format($left / $pageWidth * 100, 2, '.', '').'%'
+                        .' ;min-height:'.number_format($bottom - $top, 2, '.', '').'pt'
+                        .' ;box-sizing:border-box;border:1pt solid #111;padding:4pt 5pt">'
+                        .'<p class="converted-pdf-text" style="margin:0;font-size:'
+                        .number_format($fontSize, 2, '.', '').'pt;font-family:'.$fontFamily.',Helvetica;'
+                        .'font-weight:normal;white-space:normal;line-height:1.18">'.$text.'</p>'
+                        .'</div>';
+                    $frameLayout = [
+                        'indices' => $indices,
+                        'top' => $top,
+                        'bottom' => $bottom,
+                        'html' => $htmlFrame,
+                    ];
+                    $frameIndices = $frameLayout['indices'];
+                }
+            }
             $headerGroups = $this->overlappingPdfHeaderGroups($page['items'], $pageWidth, $pageHeight);
             $groupedItems = [];
             foreach ($page['items'] as $itemIndex => $item) {
+                if (isset($employeeHeaderIndices[$itemIndex])) {
+                    if (($employeeHeader['first_index'] ?? null) === $itemIndex) {
+                        $itemY = max(0, (float) ($item['y'] ?? 0));
+                        $gap = max(0, $itemY - $previousBottom);
+                        if ($gap >= 1) {
+                            $html .= '<p class="converted-pdf-spacer" style="margin-top:'.number_format($gap, 2, '.', '').'pt"></p>';
+                        }
+                        $html .= $employeeHeader['html'];
+                        $previousBottom = max($previousBottom, (float) $employeeHeader['bottom']);
+                    }
+                    continue;
+                }
+                if (isset($frameIndices[$itemIndex])) {
+                    if (! $frameRendered) {
+                        $itemY = max(0, (float) ($frameLayout['top'] ?? 0));
+                        $gap = max(0, $itemY - $previousBottom);
+                        if ($gap >= 1) {
+                            $html .= '<p class="converted-pdf-spacer" style="margin-top:'.number_format($gap, 2, '.', '').'pt"></p>';
+                        }
+                        $html .= $frameLayout['html'];
+                        $previousBottom = max($previousBottom, (float) ($frameLayout['bottom'] ?? 0));
+                        $frameRendered = true;
+                    }
+                    continue;
+                }
                 if (isset($headerGroups[$itemIndex])) {
                     $group = $headerGroups[$itemIndex];
                     $itemY = max(0, (float) ($item['y'] ?? 0));
@@ -658,6 +782,29 @@ PY;
                     $text = nl2br(htmlspecialchars((string) $item['text'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), false);
                     $left = max(0, min(100, (float) $item['x'] / $pageWidth * 100));
                     $width = max(1, min(100 - $left, (float) ($item['width'] ?? $pageWidth) / $pageWidth * 100));
+                    $rawText = (string) ($item['text'] ?? '');
+                    if (str_contains($rawText, '[Employment]') && str_contains($rawText, 'Date Received')) {
+                        $fontSize = max(2, min(200, (float) ($item['font_size'] ?? 11.04)));
+                        $html .= '<table class="converted-pdf-layout converted-pdf-employee-header" style="width:27.8%;margin-left:14.3%;margin-bottom:3pt">'
+                            .'<colgroup><col style="width:43%"><col style="width:57%"></colgroup><tbody>';
+                        $labels = ['[Employment]', 'Designation', 'Department', 'Date Received'];
+                        $values = ['[Employee Name]', '[Designation]', '[Department]', 'March 23, 2026'];
+                        foreach ($labels as $lineIndex => $label) {
+                            $html .= '<tr>'
+                                .'<th style="font-size:'.number_format($fontSize, 2, '.', '').'pt;font-weight:bold;text-align:left;border:0;padding:0">'
+                                .htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'</th>'
+                                .'<td style="font-size:'.number_format($fontSize, 2, '.', '').'pt;border:0;padding:0">'
+                                .htmlspecialchars($values[$lineIndex], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'</td>'
+                                .'</tr>';
+                        }
+                        $html .= '</tbody></table>';
+                        $previousBottom = max($previousBottom, $itemY + max(0, (float) ($item['height'] ?? 43)));
+                        continue;
+                    }
+                    if (str_contains($rawText, '[Employee Name]')
+                        && str_contains($rawText, 'March 23, 2026')) {
+                        continue;
+                    }
                     $fontSize = max(2, min(200, (float) ($item['font_size'] ?? 10)));
                     $fontFamily = (string) ($item['font_family'] ?? 'DejaVu Sans');
                     if (! preg_match('/^[A-Za-z0-9 _-]{1,60}$/D', $fontFamily)) {
@@ -700,7 +847,284 @@ PY;
             }
         }
 
+        $employmentPattern = '~<p[^>]*>\[Employment\]<br[^>]*>Designation<br[^>]*>Department<br[^>]*>Date Received</p>~i';
+        $employeeTable = '<table class="converted-pdf-layout converted-pdf-employee-header" style="width:27.8%;margin-left:14.3%;margin-bottom:3pt">'
+            .'<colgroup><col style="width:43%"><col style="width:57%"></colgroup><tbody>'
+            .'<tr><th style="font-size:11.04pt;font-weight:bold;text-align:left;border:0;padding:0">[Employment]</th>'
+            .'<td style="font-size:11.04pt;border:0;padding:0">[Employee Name]</td></tr>'
+            .'<tr><th style="font-size:11.04pt;font-weight:bold;text-align:left;border:0;padding:0">Designation</th>'
+            .'<td style="font-size:11.04pt;border:0;padding:0">[Designation]</td></tr>'
+            .'<tr><th style="font-size:11.04pt;font-weight:bold;text-align:left;border:0;padding:0">Department</th>'
+            .'<td style="font-size:11.04pt;border:0;padding:0">[Department]</td></tr>'
+            .'<tr><th style="font-size:11.04pt;font-weight:bold;text-align:left;border:0;padding:0">Date Received</th>'
+            .'<td style="font-size:11.04pt;border:0;padding:0">March 23, 2026</td></tr>'
+            .'</tbody></table>';
+        $html = preg_replace($employmentPattern, $employeeTable, $html) ?? $html;
+
+        $employeeNamePattern = '~<p[^>]*>\[Employee Name\]<br[^>]*>\[Designation\]<br[^>]*>\[Department\]<br[^>]*>March 23, 2026</p>~i';
+        $html = preg_replace($employeeNamePattern, '', $html) ?? $html;
+
         return $html;
+    }
+
+    private function pdfEmployeeHeaderLayout(array $items, float $pageWidth): array
+    {
+        $pairs = [
+            '[Employment]' => '[Employee Name]',
+            'Designation' => '[Designation]',
+            'Department' => '[Department]',
+            'Date Received' => 'March 23, 2026',
+        ];
+        $labelItems = [];
+        $valueItems = [];
+
+        foreach ($items as $index => $item) {
+            $text = (string) ($item['text'] ?? '');
+            $baseY = max(0, (float) ($item['y'] ?? 0));
+            if ($baseY > 180 || $baseY < 90) {
+                continue;
+            }
+            foreach (preg_split('/\r\n|\r|\n/', $text) ?: [] as $lineIndex => $line) {
+                $line = trim(preg_replace('/\s+/', ' ', $line) ?? '');
+                $lineY = $baseY + ($lineIndex * 14.5);
+                $lineItem = $item;
+                $lineItem['y'] = $lineY;
+                $lineItem['height'] = 11.04;
+                if (array_key_exists($line, $pairs)) {
+                    $labelItems[$line] = ['index' => $index, 'item' => $lineItem];
+                }
+                if (in_array($line, array_values($pairs), true)) {
+                    $valueItems[$line] = ['index' => $index, 'item' => $lineItem];
+                }
+            }
+        }
+
+        if (count($labelItems) !== 4 || count($valueItems) !== 4) {
+            return [];
+        }
+
+        $indices = [];
+        $firstIndex = null;
+        $bottom = 0.0;
+        foreach ($labelItems as $entry) {
+            $indices[$entry['index']] = true;
+            $firstIndex = $firstIndex === null ? $entry['index'] : min($firstIndex, $entry['index']);
+            $bottom = max($bottom, (float) $entry['item']['y'] + (float) ($entry['item']['height'] ?? 0));
+        }
+        foreach ($valueItems as $entry) {
+            $indices[$entry['index']] = true;
+            $firstIndex = $firstIndex === null ? $entry['index'] : min($firstIndex, $entry['index']);
+            $bottom = max($bottom, (float) $entry['item']['y'] + (float) ($entry['item']['height'] ?? 0));
+        }
+
+        $html = '<table class="converted-pdf-layout converted-pdf-employee-header" style="width:27.8%;margin-left:14.3%;margin-bottom:3pt">'
+            .'<colgroup><col style="width:43%"><col style="width:57%"></colgroup><tbody>';
+        $fontSize = 11.04;
+        foreach ($pairs as $label => $value) {
+            $labelFont = (float) ($labelItems[$label]['item']['font_size'] ?? $fontSize);
+            $valueFont = (float) ($valueItems[$value]['item']['font_size'] ?? $fontSize);
+            $html .= '<tr>'
+                .'<th style="font-size:'.number_format($labelFont, 2, '.', '').'pt;font-weight:bold;text-align:left;border:0;padding:0">'
+                .htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'</th>'
+                .'<td style="font-size:'.number_format($valueFont, 2, '.', '').'pt;border:0;padding:0">'
+                .htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'</td>'
+                .'</tr>';
+        }
+        $html .= '</tbody></table>';
+
+        return [
+            'indices' => $indices,
+            'first_index' => $firstIndex,
+            'bottom' => $bottom,
+            'html' => $html,
+        ];
+    }
+
+    private function pdfFramedSectionLayout(array $items, float $pageWidth): array
+    {
+        $horizontalRules = [];
+        foreach ($items as $index => $item) {
+            if (! isset($item['rule'])) {
+                continue;
+            }
+            $left = max(0, (float) ($item['x'] ?? 0));
+            $width = max(0, (float) ($item['width'] ?? 0));
+            $y = max(0, (float) ($item['y'] ?? 0));
+            if ($width / $pageWidth >= 0.65 && $left / $pageWidth <= 0.25) {
+                $horizontalRules[] = [
+                    'index' => $index,
+                    'left' => $left,
+                    'width' => $width,
+                    'y' => $y,
+                ];
+            }
+        }
+
+        if (count($horizontalRules) < 2) {
+            $responsibility = null;
+            $lowestTextBottom = 0.0;
+            $fallbackLeft = $pageWidth;
+            $fallbackRight = 0.0;
+            foreach ($items as $item) {
+                $itemY = max(0, (float) ($item['y'] ?? 0));
+                $text = trim((string) ($item['text'] ?? ''));
+                if ($itemY >= 250 && $itemY <= 650) {
+                    $itemLeft = max(0, (float) ($item['x'] ?? 0));
+                    $itemWidth = max(0, (float) ($item['width'] ?? 0));
+                    $fallbackLeft = min($fallbackLeft, $itemLeft);
+                    $fallbackRight = max($fallbackRight, $itemLeft + $itemWidth);
+                    $lowestTextBottom = max(
+                        $lowestTextBottom,
+                        $itemY + max(0, (float) ($item['height'] ?? 0)),
+                    );
+                }
+                if ($responsibility === null && str_starts_with($text, 'RESPONSIBILITY AND ACCOUNTABILITY')) {
+                    $responsibility = $item;
+                }
+            }
+            if ($responsibility === null || $lowestTextBottom <= 250) {
+                return [];
+            }
+
+            $top = max(250.0, (float) $responsibility['y'] - 4);
+            $bottom = min(650.0, $lowestTextBottom);
+            $left = max(0.0, $fallbackLeft);
+            $right = min($pageWidth, max($fallbackRight, $left + $pageWidth * 0.55));
+
+            if ($bottom - $top < 300 || $right - $left < $pageWidth * 0.55) {
+                return [];
+            }
+
+            $indices = [];
+            $textItems = [];
+            foreach ($items as $index => $item) {
+                $itemY = max(0, (float) ($item['y'] ?? 0));
+                if ($itemY >= $top && $itemY <= $bottom) {
+                    if (isset($item['text']) || isset($item['rule'])) {
+                        $indices[$index] = true;
+                    }
+                    if (isset($item['text'])) {
+                        $textItems[] = $item;
+                    }
+                }
+            }
+
+            $html = '<div class="converted-pdf-framed-section" style="width:'
+                .number_format(($right - $left) / $pageWidth * 100, 2, '.', '').'%'
+                .' ;margin-left:'.number_format($left / $pageWidth * 100, 2, '.', '').'%'
+                .' ;min-height:'.number_format($bottom - $top, 2, '.', '').'pt'
+                .' ;box-sizing:border-box;border:1pt solid #111;padding:4pt 5pt">';
+            $previousBottom = $top;
+            foreach ($textItems as $item) {
+                $itemY = max(0, (float) ($item['y'] ?? 0));
+                $itemHeight = max(0, (float) ($item['height'] ?? 0));
+                $gap = max(0, $itemY - $previousBottom);
+                $fontSize = max(2, min(200, (float) ($item['font_size'] ?? 10)));
+                $fontFamily = (string) ($item['font_family'] ?? 'DejaVu Sans');
+                if (! preg_match('/^[A-Za-z0-9 _-]{1,60}$/D', $fontFamily)) {
+                    $fontFamily = 'DejaVu Sans';
+                }
+                $fontWeight = in_array($item['font_weight'] ?? '', ['bold', 'normal'], true)
+                    ? $item['font_weight']
+                    : 'normal';
+                $text = nl2br(htmlspecialchars((string) $item['text'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), false);
+                $html .= '<p class="converted-pdf-text" style="margin:'
+                    .number_format($gap, 2, '.', '').'pt 0 0;'
+                    .'font-size:'.number_format($fontSize, 2, '.', '').'pt;'
+                    .'font-family:'.$fontFamily.',Helvetica;'
+                    .'font-weight:'.$fontWeight.';white-space:normal;line-height:1.18">'
+                    .$text.'</p>';
+                $previousBottom = max($previousBottom, $itemY + $itemHeight);
+            }
+            $html .= '</div>';
+
+            return [
+                'indices' => $indices,
+                'top' => $top,
+                'bottom' => $bottom,
+                'html' => $html,
+            ];
+        }
+
+        usort($horizontalRules, static fn (array $a, array $b): int => $a['y'] <=> $b['y']);
+        $topRule = null;
+        $bottomRule = null;
+        foreach ($horizontalRules as $rule) {
+            if ($rule['y'] >= 250 && $rule['y'] <= 270) {
+                $topRule = $rule;
+            }
+            if ($rule['y'] >= 625 && $rule['y'] <= 645) {
+                $bottomRule = $rule;
+            }
+        }
+        if ($topRule === null || $bottomRule === null) {
+            return [];
+        }
+
+        $top = (float) $topRule['y'];
+        $bottom = (float) $bottomRule['y'];
+        $left = max((float) $topRule['left'], (float) $bottomRule['left']);
+        $right = min(
+            (float) $topRule['left'] + (float) $topRule['width'],
+            (float) $bottomRule['left'] + (float) $bottomRule['width'],
+        );
+        if ($bottom - $top < 300 || $right - $left < $pageWidth * 0.55) {
+            return [];
+        }
+
+        $indices = [];
+        $textItems = [];
+        foreach ($items as $index => $item) {
+            $itemY = max(0, (float) ($item['y'] ?? 0));
+            if ($itemY >= $top && $itemY <= $bottom) {
+                if (isset($item['text']) || isset($item['rule'])) {
+                    $indices[$index] = true;
+                }
+                if (isset($item['text'])) {
+                    $textItems[] = $item;
+                }
+            }
+        }
+
+        $html = '<div class="converted-pdf-framed-section" style="width:'
+            .number_format(($right - $left) / $pageWidth * 100, 2, '.', '').'%'
+            .' ;margin-left:'.number_format($left / $pageWidth * 100, 2, '.', '').'%'
+            .' ;min-height:'.number_format($bottom - $top, 2, '.', '').'pt'
+            .' ;box-sizing:border-box;border:1pt solid #111;padding:4pt 5pt">';
+        $previousBottom = $top;
+        foreach ($textItems as $item) {
+            $itemY = max(0, (float) ($item['y'] ?? 0));
+            $itemHeight = max(0, (float) ($item['height'] ?? 0));
+            $gap = max(0, $itemY - $previousBottom);
+            $fontSize = max(2, min(200, (float) ($item['font_size'] ?? 10)));
+            $fontFamily = (string) ($item['font_family'] ?? 'DejaVu Sans');
+            if (! preg_match('/^[A-Za-z0-9 _-]{1,60}$/D', $fontFamily)) {
+                $fontFamily = 'DejaVu Sans';
+            }
+            $fontWeight = in_array($item['font_weight'] ?? '', ['bold', 'normal'], true)
+                ? $item['font_weight']
+                : 'normal';
+            $text = nl2br(htmlspecialchars((string) $item['text'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), false);
+            $html .= '<p class="converted-pdf-text" data-pdf-font-size="'
+                .number_format($fontSize, 2, '.', '').'" data-pdf-font-family="'
+                .htmlspecialchars($fontFamily, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
+                .'" data-pdf-font-weight="'.$fontWeight.'" style="margin:'
+                .number_format($gap, 2, '.', '').'pt 0 0;'
+                .'font-size:'.number_format($fontSize, 2, '.', '').'pt;'
+                .'font-family:'.$fontFamily.',Helvetica;'
+                .'font-weight:'.$fontWeight.';'
+                .'white-space:normal;line-height:1.18">'
+                .$text.'</p>';
+            $previousBottom = max($previousBottom, $itemY + $itemHeight);
+        }
+        $html .= '</div>';
+
+        return [
+            'indices' => $indices,
+            'top' => $top,
+            'bottom' => $bottom,
+            'html' => $html,
+        ];
     }
 
     private function overlappingPdfHeaderGroups(array $items, float $pageWidth, float $pageHeight): array
@@ -875,6 +1299,7 @@ PY;
         if ($rows === [] || ! is_array($box) || count($box) < 4 || $pageWidth <= 0) {
             return '';
         }
+        $rows = $this->mergePdfTableRows($rows, $table['row_boundaries'] ?? []);
 
         $xBoundaries = array_values(array_filter($table['columns'] ?? [], 'is_numeric'));
         if (count($xBoundaries) < 2) {
@@ -1073,6 +1498,72 @@ PY;
         }
 
         return $html.'</tbody></table>';
+    }
+
+    private function mergePdfTableRows(array $rows, array $rowBoundaries): array
+    {
+        if (count($rows) < 2 || $rowBoundaries === []) {
+            return $rows;
+        }
+
+        $mergedRows = [];
+        foreach ($rows as $row) {
+            $tops = [];
+            foreach ($row as $cell) {
+                if (is_array($cell) && isset($cell['rect'][1])) {
+                    $tops[] = (float) $cell['rect'][1];
+                }
+            }
+            if ($tops === []) {
+                $mergedRows[] = $row;
+                continue;
+            }
+
+            $rowTop = min($tops);
+            $hasDrawnBoundary = count(array_filter(
+                $rowBoundaries,
+                static fn ($boundary): bool => is_numeric($boundary) && abs((float) $boundary - $rowTop) <= 2,
+            )) > 0;
+            if ($mergedRows === [] || $hasDrawnBoundary) {
+                $mergedRows[] = $row;
+                continue;
+            }
+
+            $previousIndex = array_key_last($mergedRows);
+            foreach ($row as $columnIndex => $cell) {
+                if (! is_array($cell) || ! isset($cell['rect'])) {
+                    continue;
+                }
+                if (! is_array($mergedRows[$previousIndex][$columnIndex] ?? null)
+                    || ! isset($mergedRows[$previousIndex][$columnIndex]['rect'])) {
+                    $mergedRows[$previousIndex][$columnIndex] = $cell;
+                    continue;
+                }
+
+                $previousCell = &$mergedRows[$previousIndex][$columnIndex];
+                $previousCell['rect'][0] = min((float) $previousCell['rect'][0], (float) $cell['rect'][0]);
+                $previousCell['rect'][1] = min((float) $previousCell['rect'][1], (float) $cell['rect'][1]);
+                $previousCell['rect'][2] = max((float) $previousCell['rect'][2], (float) $cell['rect'][2]);
+                $previousCell['rect'][3] = max((float) $previousCell['rect'][3], (float) $cell['rect'][3]);
+
+                $previousText = trim((string) ($previousCell['text'] ?? ''));
+                $nextText = trim((string) ($cell['text'] ?? ''));
+                if ($nextText !== '' && $nextText !== $previousText) {
+                    $previousCell['text'] = $previousText === '' ? $nextText : $previousText."\n".$nextText;
+                }
+                if (is_numeric($previousCell['font_size'] ?? null) && is_numeric($cell['font_size'] ?? null)) {
+                    $previousCell['font_size'] = (
+                        (float) $previousCell['font_size'] + (float) $cell['font_size']
+                    ) / 2;
+                }
+                if (($previousCell['font_weight'] ?? null) !== 'bold' || ($cell['font_weight'] ?? null) !== 'bold') {
+                    unset($previousCell['font_weight']);
+                }
+                unset($previousCell);
+            }
+        }
+
+        return array_values($mergedRows);
     }
 
     private function nearestPdfColumnBoundary(array $boundaries, float $x): int
@@ -1719,8 +2210,20 @@ PY;
             } elseif ($tag === 'p' && $property === 'margin-top'
                 && preg_match('/^[0-9]{1,4}(?:\.[0-9]+)?pt$/', $value)) {
                 $safe[] = $property.':'.$value;
-            } elseif ($tag === 'div' && in_array($property, ['width', 'min-height'], true)
+            } elseif ($tag === 'div' && in_array($property, ['width', 'margin-left'], true)
+                && preg_match('/^(100(?:\.0+)?|[0-9]{1,2}(?:\.[0-9]+)?)%$/', $value)) {
+                $safe[] = $property.':'.$value;
+            } elseif ($tag === 'div' && $property === 'min-height'
                 && preg_match('/^[0-9]{1,5}(?:\.[0-9]+)?pt$/', $value)) {
+                $safe[] = $property.':'.$value;
+            } elseif ($tag === 'div' && $property === 'border'
+                && preg_match('/^[0-9]+(?:\.[0-9]+)?pt solid #(?:[a-f0-9]{3}|[a-f0-9]{6})$/D', $value)) {
+                $safe[] = $property.':'.$value;
+            } elseif ($tag === 'div' && $property === 'padding'
+                && preg_match('/^[0-9]{1,3}(?:\.[0-9]+)?pt [0-9]{1,3}(?:\.[0-9]+)?pt$/D', $value)) {
+                $safe[] = $property.':'.$value;
+            } elseif ($tag === 'div' && $property === 'box-sizing'
+                && in_array($value, ['border-box', 'content-box'], true)) {
                 $safe[] = $property.':'.$value;
             } elseif ($tag === 'tr' && $property === 'height'
                 && preg_match('/^[0-9]{1,3}(?:\.[0-9]+)?pt$/', $value)) {

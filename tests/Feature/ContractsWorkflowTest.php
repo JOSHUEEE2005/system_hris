@@ -533,6 +533,64 @@ class ContractsWorkflowTest extends TestCase
         $this->assertSame(2, substr_count($documentXml, '<w:b/>'));
     }
 
+    public function test_converted_pdf_responsibility_section_preserves_outer_box(): void
+    {
+        $service = new ContractDocumentService();
+        $html = $service->sanitizeHtml(
+            '<div class="converted-pdf-framed-section" '
+            .'style="width:72.5%;margin-left:13.8%;min-height:375pt;'
+            .'box-sizing:border-box;border:1pt solid #111;padding:4pt 5pt">'
+            .'RESPONSIBILITY AND ACCOUNTABILITY:</div>',
+        );
+
+        $this->assertStringContainsString('converted-pdf-framed-section', $html);
+        $this->assertMatchesRegularExpression('/border:1pt solid #111/', $html);
+        $this->assertMatchesRegularExpression('/width:72\.5%/', $html);
+        $this->assertMatchesRegularExpression('/margin-left:13\.8%/', $html);
+    }
+
+    public function test_pdf_table_rows_without_drawn_dividers_are_merged(): void
+    {
+        $service = new ContractDocumentService();
+        $method = new \ReflectionMethod(ContractDocumentService::class, 'renderExtractedPdfTable');
+        $method->setAccessible(true);
+        $html = $method->invoke($service, [
+            'bbox' => [50, 100, 560, 180],
+            'columns' => [50, 200, 400, 560],
+            'row_boundaries' => [100, 120, 180],
+            'rows' => [
+                [
+                    ['rect' => [50, 100, 200, 120], 'text' => 'UNIT', 'font_weight' => 'bold'],
+                    ['rect' => [200, 100, 400, 120], 'text' => 'ITEM DESCRIPTION', 'font_weight' => 'bold'],
+                    ['rect' => [400, 100, 560, 120], 'text' => 'STATUS', 'font_weight' => 'bold'],
+                ],
+                [
+                    ['rect' => [50, 120, 200, 140], 'text' => '1'],
+                    ['rect' => [200, 120, 400, 140], 'text' => 'Laptop'],
+                    ['rect' => [400, 120, 560, 140], 'text' => 'New'],
+                ],
+                [
+                    ['rect' => [50, 140, 200, 160], 'text' => ''],
+                    ['rect' => [200, 140, 400, 160], 'text' => '16GB memory'],
+                    ['rect' => [400, 140, 560, 160], 'text' => ''],
+                ],
+                [
+                    ['rect' => [50, 160, 200, 180], 'text' => ''],
+                    ['rect' => [200, 160, 400, 180], 'text' => '1TB storage'],
+                    ['rect' => [400, 160, 560, 180], 'text' => ''],
+                ],
+            ],
+        ], 612);
+
+        $this->assertSame(2, substr_count($html, '<tr'));
+        $this->assertSame(1, substr_count($html, '>1</td>'));
+        $this->assertSame(1, substr_count($html, '>New</td>'));
+        $this->assertMatchesRegularExpression(
+            '/Laptop<br\s*\/?>\s*16GB memory<br\s*\/?>\s*1TB storage/',
+            $html,
+        );
+    }
+
     public function test_standalone_pdf_text_uses_source_font_size_and_extra_word_width(): void
     {
         $service = new ContractDocumentService();

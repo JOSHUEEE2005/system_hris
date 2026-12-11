@@ -872,6 +872,10 @@ html[data-theme="dark"] .trend-point { fill: #152838; stroke: #91c6d4; }
 .contract-editor .converted-pdf-layout { width: 100%; margin: 0; border-collapse: collapse; table-layout: fixed; }
 .contract-editor .converted-pdf-layout td { min-width: 0; border: 0; padding: 0; vertical-align: top; }
 .contract-editor .converted-pdf-layout .converted-pdf-text { margin: 0; }
+.contract-editor .converted-pdf-employee-header { table-layout: fixed; border-collapse: collapse; }
+.contract-editor .converted-pdf-employee-header th,
+.contract-editor .converted-pdf-employee-header td { min-width: 0; border: 0; padding: 0; vertical-align: baseline; line-height: 1.08; }
+.contract-editor .converted-pdf-framed-section { overflow: hidden; }
 .contract-editor .converted-pdf-table { table-layout: fixed; margin-top: 3px; margin-bottom: 5px; border-collapse: collapse; font-size: 10pt; line-height: 1.2; }
 .contract-editor .converted-pdf-table th, .contract-editor .converted-pdf-table td { min-width: 0; border: 1px solid #111; padding: 2px 3px; vertical-align: middle; }
 .contract-editor .converted-pdf-table .converted-pdf-header-row th { background: #fff; color: #111; text-align: center; font-size: 10pt; font-weight: 800; }
